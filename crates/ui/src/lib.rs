@@ -1,6 +1,8 @@
 //! Zuujis Learn's screens. The same app runs on a computer and in a web page: subjects, lessons that show and play a
-//! thing before asking about it, and rounds of practice. Nothing needs an account and nothing leaves the device.
+//! thing before asking about it, and rounds of practice. Lessons are downloaded as they are opened. Nothing needs an
+//! account and nothing about the learner is sent: scores stay on the device.
 
+mod library;
 mod picture;
 mod screens;
 mod sound;
@@ -9,9 +11,11 @@ use std::collections::BTreeMap;
 
 use eframe::egui::{self, Color32, FontFamily::Proportional, FontId, TextStyle, Theme};
 use learn_core::{
-    content::{Catalog, Lesson, Subject},
+    content::Lesson,
     session::{Score, Session},
 };
+pub use library::Source;
+use library::{Library, Load, Shelf};
 
 /// Where the best scores are kept, on this device only.
 const BEST: &str = "best";
@@ -30,8 +34,10 @@ enum Page {
 }
 
 pub struct LearnApp {
-    catalog: Catalog,
+    library: Library,
     page: Page,
+    /// An address asked for before the subjects had arrived.
+    wanted: Option<String>,
     /// The round being practised, and whether its score has been kept.
     session: Option<Session>,
     kept: bool,
@@ -103,14 +109,19 @@ fn style(ctx: &egui::Context) {
 }
 
 impl LearnApp {
+    /// The app with the published lessons.
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        Self::with_source(cc, Source::published())
+    }
+
+    pub fn with_source(cc: &eframe::CreationContext<'_>, source: Source) -> Self {
         style(&cc.egui_ctx);
-        // The lessons are compiled in and the tests load them, so a broken one never gets as far as a release.
-        let catalog = Catalog::load().expect("the built-in lessons load");
+        let library = Library::new(source, cc.egui_ctx.clone());
         let best = cc.storage.and_then(|storage| eframe::get_value(storage, BEST)).unwrap_or_default();
         Self {
-            catalog,
+            library,
             page: Page::Home,
+            wanted: None,
             session: None,
             kept: false,
             level: 0,
@@ -121,12 +132,27 @@ impl LearnApp {
         }
     }
 
-    fn subject(&self, subject: usize) -> &Subject {
-        &self.catalog.subjects[subject]
+    fn subject(&self, subject: usize) -> &Shelf {
+        &self.library.shelves()[subject]
     }
 
-    fn lesson(&self, subject: usize, lesson: usize) -> &Lesson {
-        &self.subject(subject).lessons[lesson]
+    /// The lesson itself, once it has been downloaded.
+    fn lesson(&self, subject: usize, lesson: usize) -> Option<&Lesson> {
+        let shelf = self.subject(subject);
+        match self.library.lesson(&shelf.id, &shelf.index.lesson[lesson].id) {
+            Some(Load::Ready(lesson)) => Some(lesson),
+            _ => None,
+        }
+    }
+
+    /// Takes in whatever has been downloaded, and goes where an earlier address asked.
+    fn receive(&mut self) {
+        self.library.receive();
+        if self.library.ready()
+            && let Some(address) = self.wanted.take()
+        {
+            self.open(&address);
+        }
     }
 
     fn go(&mut self, page: Page) {
@@ -141,32 +167,49 @@ impl LearnApp {
         self.player.stop();
         self.page = page;
         self.to_top = true;
+        if let Page::Lesson { subject, lesson, .. } = page {
+            let shelf = &self.library.shelves()[subject];
+            let (subject, lesson) = (shelf.id.clone(), shelf.index.lesson[lesson].id.clone());
+            self.library.want_lesson(&subject, &lesson);
+        }
     }
 
     fn start_round(&mut self) {
         let Page::Lesson { subject, lesson, .. } = self.page else { return };
-        self.session = Some(Session::new(&self.lesson(subject, lesson).practice, self.level, seed()));
+        let Some(shown) = self.lesson(subject, lesson) else { return };
+        self.session = Some(Session::new(&shown.practice, self.level, seed()));
         self.kept = false;
         self.to_top = true;
     }
 
     /// Where the app is, as `""`, `"subject"` or `"subject/lesson"`, for a web page's address.
     pub fn address(&self) -> String {
+        if let Some(wanted) = &self.wanted {
+            return wanted.clone();
+        }
         match self.page {
             Page::Home => String::new(),
-            Page::Subject(s) => self.subject(s).id.to_owned(),
+            Page::Subject(s) => self.subject(s).id.clone(),
             Page::Lesson { subject, lesson, .. } => {
-                format!("{}/{}", self.subject(subject).id, self.lesson(subject, lesson).id)
+                let shelf = self.subject(subject);
+                format!("{}/{}", shelf.id, shelf.index.lesson[lesson].id)
             }
         }
     }
 
     /// Goes to an [`address`](Self::address). One that names nothing goes to the nearest page that exists.
     pub fn open(&mut self, address: &str) {
+        self.library.receive();
+        if !self.library.ready() {
+            self.wanted = Some(address.to_owned());
+            return;
+        }
+        self.wanted = None;
         let mut parts = address.split('/');
-        let subject = parts.next().and_then(|id| self.catalog.subjects.iter().position(|s| s.id == id));
+        let shelves = self.library.shelves();
+        let subject = parts.next().and_then(|id| shelves.iter().position(|s| s.id == id));
         let lesson =
-            parts.next().zip(subject).and_then(|(id, s)| self.subject(s).lessons.iter().position(|l| l.id == id));
+            parts.next().zip(subject).and_then(|(id, s)| shelves[s].index.lesson.iter().position(|l| l.id == id));
         let page = match (subject, lesson) {
             (Some(subject), Some(lesson)) => Page::Lesson { subject, lesson, tab: Tab::Learn },
             (Some(subject), None) => Page::Subject(subject),

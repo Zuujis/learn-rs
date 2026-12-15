@@ -4,8 +4,11 @@ Short lessons in many subjects, for any age. Each lesson shows and plays a thing
 No account, no ads, no timers, no penalties, and a missed question comes back. Subjects so far: music, maths,
 science.
 
-The web version will be at learn.zuujis.com. The same program runs on macOS, Windows and Linux. Nothing is
-released yet.
+The web version is at [learn.zuujis.com](https://learn.zuujis.com). The same program runs on macOS, Windows and
+Linux.
+
+The lessons are not built into the program. Each subject is its own repository in
+[zuujis-learn](https://github.com/zuujis-learn), and the program downloads a lesson when you open it.
 
 ## Where it runs
 
@@ -17,7 +20,7 @@ released yet.
 | Linux | x86_64 and ARM64 |
 
 There are no native Android or iOS apps. Downloads will be on the
-[releases page](https://github.com/zuujiscom/learn-rs/releases).
+[releases page](https://github.com/zuujis-learn/learn-rs/releases).
 
 ### Opening a downloaded app
 
@@ -62,19 +65,20 @@ If `wasm-opt` is installed, the script also uses it to make the app smaller.
 
 ## Layout
 
-- `content/`: the lessons, as data.
 - `crates/core/`: reads lessons, makes questions, draws figures, makes sounds. No screen code.
-- `crates/ui/`: the screens, shared by every version.
-- `apps/`: the desktop app, the web app and the web loader.
+- `crates/ui/`: downloads the lessons and draws the screens, shared by every version.
+- `apps/`: the desktop app, the web app, the web loader, and `learn-pack`, which checks and publishes a subject.
+- `fixtures/`: copies of a few lessons, for the tests.
 
 To add or fix a lesson, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Privacy
 
-The program sends nothing anywhere and has no accounts or analytics. Best scores are kept on your device. The web
-version only loads its own files.
+There are no accounts, ads or analytics, and nothing about you is sent. The program downloads the lessons from
+GitHub Pages, so GitHub sees those requests as it would for any web page. Best scores are kept on your device. Copies
+of downloaded lessons are kept by the desktop programs, so a lesson you have opened also opens without a connection.
 
 ## Licence
 
-The program is [AGPL-3.0-or-later](LICENSE). The lessons are [CC BY-SA 4.0](content/LICENSE.md). See also
-[CREDITS.md](CREDITS.md).
+The program is [AGPL-3.0-or-later](LICENSE). The lessons are CC BY-SA 4.0; each subject repository has the licence
+file. See also [CREDITS.md](CREDITS.md).

@@ -48,5 +48,5 @@ rm "$WASM"
 
 cp "$HERE/index.html" "$HERE/style.css" "$HERE/start.js" "$HERE/manifest.webmanifest" "$HERE/_headers" "$OUT/"
 cp "$ROOT/web/icon.svg" "$ROOT/web/apple-touch-icon.png" "$ROOT/web/icon-192.png" "$ROOT/web/icon-512.png" "$OUT/"
-cp "$ROOT/LICENSE" "$ROOT/content/LICENSE.md" "$ROOT/CREDITS.md" "$OUT/"
+cp "$ROOT/LICENSE" "$ROOT/CREDITS.md" "$OUT/"
 echo "web: app $whole bytes, sent as $packed bytes of gzip in $count part(s) -> $OUT"

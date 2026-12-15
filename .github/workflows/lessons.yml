@@ -1,0 +1,36 @@
+# Checks a subject's lessons and, on its main branch, publishes them. Each subject repository calls this.
+# No third-party actions: each step is a command that can be run at home too.
+name: lessons
+on:
+  workflow_call:
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Get the lessons and the checker
+        env:
+          LESSONS: ${{ github.server_url }}/${{ github.repository }}
+          CHECKER: ${{ github.server_url }}/zuujis-learn/learn-rs
+        run: |
+          git init -q lessons
+          git -C lessons fetch -q --depth 1 "$LESSONS" "$GITHUB_SHA"
+          git -C lessons checkout -q --detach FETCH_HEAD
+          git clone -q --depth 1 "$CHECKER" app
+      - name: Check and pack
+        working-directory: app
+        run: cargo run --locked --release -p learn-pack -- ../lessons ../site
+      # The published files are the `gh-pages` branch, replaced whole each time.
+      - name: Publish
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cp lessons/LICENSE.md site/
+          cd site
+          touch .nojekyll
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name=github-actions -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Publish $GITHUB_SHA"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" gh-pages

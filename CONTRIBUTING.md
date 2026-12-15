@@ -6,14 +6,26 @@ Fixes to lessons are as welcome as code. A wrong fact is the most serious kind o
 
 Lessons are data. No code is needed unless a lesson needs a new kind of question or picture.
 
-- A subject is a folder in `content/` with a `subject.toml` (`title`, `summary`, `order`).
-- Every other `.toml` file in that folder is one lesson; its file name is its address.
+- Each subject is a repository in [zuujis-learn](https://github.com/zuujis-learn). Send lesson changes there.
+- A subject has a `subject.toml` (`title`, `summary`, `order`) and one file per lesson in `lessons/`; a lesson's file
+  name is its address.
 - A lesson has its sources, the steps it teaches (`[[step]]`, with an optional `figure`) and its `[practice]`.
 - Written questions (`generator = "written"`) need a source. Sums, note names and rhythm are computed by the
   generators in `crates/core/src/generate/`.
 - Figures are drawn by `crates/core/src/figures.rs`.
 
-The tests refuse an incomplete lesson and say which file is at fault.
+To check a subject before sending it, from this repository:
+
+```bash
+cargo run --release -p learn-pack -- ../music ../music-packed
+```
+
+It refuses an incomplete lesson and says which file is at fault. Publishing runs the same check.
+
+A new subject also needs its name added to `subjects.toml` in
+[zuujis-learn.github.io](https://github.com/zuujis-learn/zuujis-learn.github.io). A new kind of question or picture
+needs a new version of the app first: raise `FORMAT` in `crates/core/src/content.rs`, so older apps ask for an update
+instead of showing the lesson wrongly.
 
 ## What a lesson must do
 

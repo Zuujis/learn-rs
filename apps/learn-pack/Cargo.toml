@@ -1,0 +1,17 @@
+[package]
+name = "learn-pack"
+description = "Checks a subject's lessons and writes the files that are published"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+learn-core.workspace = true
+anyhow.workspace = true
+# The fonts the app draws with, to find characters it could not show.
+eframe = { workspace = true, features = ["default_fonts"] }

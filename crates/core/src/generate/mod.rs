@@ -104,9 +104,13 @@ impl Random {
 /// Refuses a lesson whose practice could not be made or could be marked wrong.
 pub fn check(practice: &Practice) -> anyhow::Result<()> {
     if practice.generator == Kind::Written {
-        ensure!(practice.question.len() >= 4, "write at least four questions");
+        ensure!((4..=200).contains(&practice.question.len()), "write 4 to 200 questions");
         for q in &practice.question {
-            ensure!(!q.wrong.is_empty() && !q.why.is_empty(), "{}: needs wrong choices and a reason", q.prompt);
+            ensure!(
+                (1..=5).contains(&q.wrong.len()) && !q.why.is_empty(),
+                "{}: needs 1 to 5 wrong choices and a reason",
+                q.prompt
+            );
             let mut all: Vec<&str> = q.wrong.iter().map(String::as_str).chain([q.answer.as_str()]).collect();
             all.sort_unstable();
             all.dedup();

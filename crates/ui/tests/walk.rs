@@ -1,12 +1,33 @@
 //! Goes through the app as a person would, without a window. Nothing is played.
 
-use eframe::egui::{FontId, Key, vec2};
+use eframe::egui::{Key, vec2};
 use egui_kittest::{Harness, kittest::Queryable};
-use learn_core::session::Session;
-use learn_ui::LearnApp;
+use learn_ui::{LearnApp, Source};
+use std::{path::PathBuf, sync::OnceLock};
+
+/// The fixtures, laid out as the published lessons are.
+fn published() -> PathBuf {
+    static OUT: OnceLock<PathBuf> = OnceLock::new();
+    OUT.get_or_init(|| {
+        let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("published-{}", std::process::id()));
+        let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures");
+        learn_core::pack::all(fixtures.as_ref(), &out).expect("the fixtures pack");
+        out
+    })
+    .clone()
+}
+
+fn from_source(source: Source) -> Harness<'static, LearnApp> {
+    let build = Harness::builder().with_size(vec2(560.0, 640.0));
+    build.build_eframe(move |cc| LearnApp::with_source(cc, source))
+}
+
+fn from(folder: PathBuf) -> Harness<'static, LearnApp> {
+    from_source(Source::Folder(folder))
+}
 
 fn app() -> Harness<'static, LearnApp> {
-    Harness::builder().with_size(vec2(560.0, 640.0)).build_eframe(|cc| LearnApp::new(cc))
+    from(published())
 }
 
 fn click(app: &mut Harness<'_, LearnApp>, label: &str) {
@@ -43,10 +64,10 @@ fn from_the_first_page_to_an_answer() {
 #[test]
 fn every_lesson_opens_and_practises() {
     let mut app = app();
-    let lessons = learn_core::content::Catalog::load().expect("lessons");
-    for subject in &lessons.subjects {
-        for lesson in &subject.lessons {
-            let address = format!("{}/{}", subject.id, lesson.id);
+    for subject in ["math", "music", "science"] {
+        let index = std::fs::read(published().join(subject).join("index.toml")).expect("index");
+        for lesson in learn_core::content::parse_index(&index).expect("index").lesson {
+            let address = format!("{subject}/{}", lesson.id);
             app.state_mut().open(&address);
             app.run();
             assert_eq!(app.state().address(), address);
@@ -65,41 +86,51 @@ fn an_address_that_names_nothing_goes_to_the_nearest_page() {
     }
 }
 
-/// A character the app's fonts lack would show as an empty box.
 #[test]
-fn every_word_of_every_lesson_can_be_drawn() {
-    let app = app();
-    let mut words = Vec::new();
-    for subject in &learn_core::content::Catalog::load().expect("lessons").subjects {
-        words.extend([subject.title.clone(), subject.summary.clone()]);
-        for lesson in &subject.lessons {
-            words.extend([lesson.title.clone(), lesson.summary.clone(), lesson.stage.clone()]);
-            words.extend(lesson.source.iter().map(|s| s.title.clone()));
-            words.extend(lesson.step.iter().flat_map(|s| [s.title.clone(), s.text.clone()]));
-            for level in 0..lesson.practice.level.len().max(1) {
-                words.extend(lesson.practice.level.get(level).map(|l| l.name.clone()));
-                for seed in 0..50 {
-                    let mut session = Session::new(&lesson.practice, level, seed);
-                    while let Some(question) = session.question() {
-                        words.extend([question.prompt.clone(), question.why.clone()]);
-                        words.extend(question.choices.clone());
-                        let right = question.answer;
-                        session.answer(right);
-                        session.onward();
-                    }
-                }
-            }
-            words.extend(
-                lesson.practice.question.iter().flat_map(|q| {
-                    [q.prompt.clone(), q.answer.clone(), q.why.clone()].into_iter().chain(q.wrong.clone())
-                }),
-            );
+fn with_nothing_to_download_it_says_so_and_offers_to_try_again() {
+    let app = from(PathBuf::from("/nowhere"));
+    app.get_by_label_contains("could not all be downloaded");
+    app.get_by_label_contains("Try again");
+}
+
+/// A copy of the published fixtures with one file changed.
+fn changed(name: &str, file: &str, change: impl FnOnce(String) -> String) -> PathBuf {
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
+    learn_core::pack::all(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures").as_ref(), &out).expect("packs");
+    let text = std::fs::read_to_string(out.join(file)).expect("file");
+    std::fs::write(out.join(file), change(text)).expect("write");
+    out
+}
+
+#[test]
+fn a_lesson_that_is_not_the_one_listed_is_not_shown() {
+    let mut app = from(changed("tampered", "math/adding.toml", |text| text + "\n# changed\n"));
+    app.state_mut().open("math/adding");
+    app.run();
+    app.get_by_label_contains("This lesson could not be opened.");
+    assert!(app.query_by_label_contains("I am ready to practise").is_none());
+}
+
+#[test]
+fn a_lesson_newer_than_the_app_asks_for_an_update() {
+    let mut app = from(changed("newer", "math/index.toml", |text| text.replace("format = 1", "format = 2")));
+    app.state_mut().open("math/adding");
+    app.run();
+    app.get_by_label_contains("Please update the app");
+}
+
+/// Downloads the published lessons over the network: `cargo test -p learn-ui -- --ignored`.
+#[test]
+#[ignore = "needs the network"]
+fn the_published_lessons_can_be_downloaded_and_opened() {
+    let mut app = from_source(Source::published());
+    app.state_mut().open("math/adding");
+    for _ in 0..600 {
+        app.step();
+        if app.query_by_label_contains("I am ready to practise").is_some() {
+            return;
         }
+        std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    let font = FontId::proportional(18.0);
-    for text in words {
-        for c in text.chars().filter(|c| !c.is_control()) {
-            assert!(app.ctx.fonts_mut(|fonts| fonts.has_glyph(&font, c)), "{c:?} in {text:?}");
-        }
-    }
+    panic!("the lesson did not arrive");
 }

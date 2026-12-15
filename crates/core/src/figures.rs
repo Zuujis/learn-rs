@@ -94,7 +94,7 @@ pub fn figure(spec: &str) -> anyhow::Result<Figure> {
         }
         "sum" => {
             let (a, b) = pair(rest, '+')?;
-            ensure!(a + b <= 30, "too many to draw");
+            ensure!(a <= 30 && b <= 30 && a + b <= 30, "too many to draw");
             silent(sum(a, b), format!("{a} counters and {b} more"))
         }
         "take" => {

@@ -84,11 +84,11 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::content::Catalog;
 
     fn adding() -> Session {
-        let catalog = Catalog::load().expect("lessons");
-        let lesson = catalog.subject("math").and_then(|s| s.lesson("adding")).expect("adding");
+        let math = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/math");
+        let lessons = crate::pack::read(math.as_ref()).expect("lessons").lessons;
+        let (_, _, lesson) = lessons.iter().find(|(id, ..)| id == "adding").expect("adding");
         Session::new(&lesson.practice, 0, 7)
     }
 

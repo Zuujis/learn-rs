@@ -41,7 +41,11 @@ allow = [
 ]
 confidence-threshold = 0.9
 # The fonts egui carries for the app's own words.
-exceptions = [{ crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] }]
+exceptions = [
+    { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+    # The certificate authorities trusted when downloading lessons.
+    { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
+]
 
 [licenses.private]
 # Our own crates.

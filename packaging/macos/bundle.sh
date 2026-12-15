@@ -30,7 +30,6 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BINARY" "$APP/Contents/MacOS/learn"
 sed "s/@VERSION@/$VERSION/g" "$ROOT/packaging/macos/Info.plist" >"$APP/Contents/Info.plist"
 cp "$ROOT/LICENSE" "$ROOT/CREDITS.md" "$APP/Contents/Resources/"
-cp "$ROOT/content/LICENSE.md" "$APP/Contents/Resources/LESSONS-LICENSE.md"
 
 ICONS="$(mktemp -d)/learn.iconset"
 mkdir -p "$ICONS"

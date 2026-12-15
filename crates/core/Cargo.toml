@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true
+sha2.workspace = true
 toml.workspace = true
 acorde-core.workspace = true
 acorde-render-svg.workspace = true

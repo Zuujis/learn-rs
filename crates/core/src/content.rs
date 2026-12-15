@@ -1,36 +1,66 @@
-//! Every subject and lesson, read from `content/`. A subject is a folder with a `subject.toml`; each other file in it
-//! is one lesson. [`Catalog::load`] refuses anything incomplete, so a bad lesson stops the tests and the start.
+//! What lessons are, and how downloaded ones are read. Lessons are not part of the program: each subject is published
+//! on its own, and everything that arrives is treated as untrusted until it has been checked here.
+//!
+//! Published files: `subjects.toml` names the subjects, `<subject>/index.toml` describes one and lists its lessons with
+//! a checksum for each, and `<subject>/<lesson>.toml` is a lesson.
 
-use anyhow::{Context, bail, ensure};
-use serde::Deserialize;
+use anyhow::{Context, ensure};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::{figures, generate};
 
-mod files {
-    include!(concat!(env!("OUT_DIR"), "/content.rs"));
+/// The newest kind of lesson this program can open. It goes up when a lesson needs something older programs lack.
+pub const FORMAT: u16 = 1;
+/// The largest file that will be read.
+pub const MAX_BYTES: usize = 128 * 1024;
+const MAX_SUBJECTS: usize = 64;
+const MAX_LESSONS: usize = 200;
+
+#[derive(Serialize, Deserialize)]
+pub struct Subjects {
+    pub subjects: Vec<String>,
 }
 
+/// A subject's `subject.toml`, as its authors write it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Subject {
-    #[serde(skip)]
-    pub id: &'static str,
+pub struct About {
     pub title: String,
     pub summary: String,
     pub order: u16,
-    #[serde(skip)]
-    pub lessons: Vec<Lesson>,
+}
+
+/// A subject as published. Fields added later are ignored by older programs.
+#[derive(Serialize, Deserialize)]
+pub struct Index {
+    pub title: String,
+    pub summary: String,
+    pub order: u16,
+    pub lesson: Vec<Entry>,
+}
+
+/// What is shown about a lesson before it is downloaded.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Entry {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub order: u16,
+    /// How far along the lesson is, in words for any age. Never an age.
+    pub stage: String,
+    /// See [`FORMAT`].
+    pub format: u16,
+    pub sha256: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lesson {
-    #[serde(skip)]
-    pub id: &'static str,
     pub title: String,
     pub summary: String,
     pub order: u16,
-    /// How far along the lesson is, in words for any age. Never an age.
+    /// See [`Entry::stage`].
     pub stage: String,
     /// The day its facts were last checked against its sources.
     pub checked: String,
@@ -95,12 +125,45 @@ pub struct Written {
     pub why: String,
 }
 
-pub struct Catalog {
-    pub subjects: Vec<Subject>,
+/// An id is a file and address name, so nothing that could leave its folder.
+pub fn plain_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-fn plain_id(id: &str) -> bool {
-    !id.is_empty() && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+pub fn checksum(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn read<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> anyhow::Result<T> {
+    ensure!(bytes.len() <= MAX_BYTES, "the file is too large");
+    Ok(toml::from_str(std::str::from_utf8(bytes)?)?)
+}
+
+pub fn parse_subjects(bytes: &[u8]) -> anyhow::Result<Vec<String>> {
+    let Subjects { subjects } = read(bytes)?;
+    ensure!(subjects.len() <= MAX_SUBJECTS, "too many subjects");
+    for (i, id) in subjects.iter().enumerate() {
+        ensure!(plain_id(id) && !subjects[..i].contains(id), "subject name {id:?}");
+    }
+    Ok(subjects)
+}
+
+pub fn parse_index(bytes: &[u8]) -> anyhow::Result<Index> {
+    let mut index: Index = read(bytes)?;
+    ensure!(!index.lesson.is_empty() && index.lesson.len() <= MAX_LESSONS, "1 to {MAX_LESSONS} lessons");
+    for (i, entry) in index.lesson.iter().enumerate() {
+        ensure!(plain_id(&entry.id) && !index.lesson[..i].iter().any(|e| e.id == entry.id), "lesson id {:?}", entry.id);
+        ensure!(entry.sha256.len() == 64 && entry.sha256.bytes().all(|b| b.is_ascii_hexdigit()), "checksum");
+    }
+    index.lesson.sort_by(|a, b| (a.order, &a.id).cmp(&(b.order, &b.id)));
+    Ok(index)
+}
+
+/// Reads and checks a lesson's file.
+pub fn parse_lesson(bytes: &[u8]) -> anyhow::Result<Lesson> {
+    let lesson: Lesson = read(bytes)?;
+    check(&lesson).context("the lesson is not complete")?;
+    Ok(lesson)
 }
 
 fn check(lesson: &Lesson) -> anyhow::Result<()> {
@@ -122,45 +185,22 @@ fn check(lesson: &Lesson) -> anyhow::Result<()> {
     generate::check(practice)
 }
 
-impl Catalog {
-    pub fn load() -> anyhow::Result<Self> {
-        let mut subjects = Vec::new();
-        for &(folder, name, text) in files::FILES {
-            if name != "subject" {
-                continue;
-            }
-            ensure!(plain_id(folder), "subject folder name {folder:?}");
-            let mut subject: Subject = toml::from_str(text).with_context(|| format!("{folder}/subject.toml"))?;
-            subject.id = folder;
-            subjects.push(subject);
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_that_could_leave_the_folder_are_refused() {
+        for name in ["..", "a/b", "A", "", "a.toml"] {
+            assert!(!plain_id(name), "{name:?}");
+            assert!(parse_subjects(format!("subjects = [{name:?}]").as_bytes()).is_err());
         }
-        for &(folder, name, text) in files::FILES {
-            if name == "subject" {
-                continue;
-            }
-            let at = format!("content/{folder}/{name}.toml");
-            let Some(subject) = subjects.iter_mut().find(|s| s.id == folder) else { bail!("{at}: no subject.toml") };
-            ensure!(plain_id(name), "{at}: file name");
-            let mut lesson: Lesson = toml::from_str(text).with_context(|| at.clone())?;
-            lesson.id = name;
-            check(&lesson).with_context(|| at.clone())?;
-            subject.lessons.push(lesson);
-        }
-        subjects.sort_by_key(|s| (s.order, s.id));
-        for subject in &mut subjects {
-            ensure!(!subject.lessons.is_empty(), "subject {} has no lessons", subject.id);
-            subject.lessons.sort_by_key(|l| (l.order, l.id));
-        }
-        Ok(Self { subjects })
     }
 
-    pub fn subject(&self, id: &str) -> Option<&Subject> {
-        self.subjects.iter().find(|s| s.id == id)
-    }
-}
-
-impl Subject {
-    pub fn lesson(&self, id: &str) -> Option<&Lesson> {
-        self.lessons.iter().find(|l| l.id == id)
+    #[test]
+    fn numbers_too_large_to_draw_are_refused_rather_than_crashing() {
+        for spec in ["sum:65535+1", "take:1-65535", "array:65535x65535"] {
+            assert!(figures::figure(spec).is_err(), "{spec}");
+        }
     }
 }

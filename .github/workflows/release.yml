@@ -68,7 +68,6 @@ jobs:
           mkdir "$NAME"
           cp target/release/learn LICENSE CREDITS.md packaging/linux/com.zuujis.learn.desktop "$NAME/"
           cp web/icon-512.png "$NAME/com.zuujis.learn.png"
-          cp content/LICENSE.md "$NAME/LESSONS-LICENSE.md"
           tar -czf "$NAME.tar.gz" "$NAME"
           echo "ASSET=$NAME.tar.gz" >> "$GITHUB_ENV"
       - name: Build for Windows
@@ -77,7 +76,6 @@ jobs:
           cargo build --locked --release -p learn
           mkdir "$NAME"
           cp target/release/learn.exe LICENSE CREDITS.md "$NAME/"
-          cp content/LICENSE.md "$NAME/LESSONS-LICENSE.md"
           7z a -bd "$NAME.zip" "$NAME"
           echo "ASSET=$NAME.zip" >> "$GITHUB_ENV"
       - name: Build for the web

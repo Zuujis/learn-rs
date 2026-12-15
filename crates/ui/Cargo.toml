@@ -15,16 +15,19 @@ learn-core.workspace = true
 # The apps choose how eframe draws; this only needs egui and storage.
 eframe = { workspace = true, features = ["default_fonts", "persistence"] }
 resvg.workspace = true
+anyhow.workspace = true
 log.workspace = true
 web-time.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rodio.workspace = true
+ureq.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
-web-sys = { workspace = true, features = ["Window", "EventTarget", "AudioContext", "AudioContextState", "BaseAudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioScheduledSourceNode", "AudioDestinationNode", "AudioNode"] }
+web-sys = { workspace = true, features = ["Window", "Response", "EventTarget", "AudioContext", "AudioContextState", "BaseAudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioScheduledSourceNode", "AudioDestinationNode", "AudioNode"] }
 
 [dev-dependencies]
 egui_kittest = { workspace = true, features = ["eframe"] }

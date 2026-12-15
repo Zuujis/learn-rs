@@ -2,7 +2,7 @@
 
 Zuujis Learn is the place for teaching, in many subjects (owner, 2026-12-14: "music should be the place to make
 music. learn should be teaching stuff"; "we need to teach a lot of different subjects so prepare for that. we want
-this to be really good"). Making music stays on music.zuujis.com. Repo name: learn-rs. Open source and public on GitHub:
+this to be really good"). Making music stays on music.zuujis.com. Repo: `zuujis-learn/learn-rs`. Open source and public on GitHub:
 **keep server names, hosts and paths on our boxes out of every file here.**
 
 It is an egui app like the Craft apps (macOS, Windows, Linux and web), not a server: the web version is a static
@@ -12,8 +12,13 @@ folder. GitHub is its home and builds it (`.github/workflows/`); no third-party 
   timers or penalties, missed questions come back, nothing needs an account.
 - **Teach only what is correct.** Check every written fact against the source named in the lesson file, and set
   `checked` to the day you did. A picture that is not to scale says so.
-- Lessons are `content/<subject>/<lesson>.toml`. Keep them as data; add code only for a new generator or figure.
-- Best scores stay on the device; the program sends nothing anywhere.
+- Lessons are not in this repo (owner, 2026-12-14). Each subject is a public repo in the `zuujis-learn` GitHub org
+  (`subject.toml`, `lessons/<id>.toml`), published by `.github/workflows/lessons.yml` to its `gh-pages` branch;
+  `zuujis-learn.github.io` lists the subjects. The app downloads them when opened and checks each lesson's checksum.
+  `fixtures/` holds test copies only. Keep lessons as data; add code only for a new generator or figure, and raise
+  `content::FORMAT` when older apps could not show a lesson.
+- Best scores stay on the device. The program only downloads lessons; it sends nothing about the person. A new
+  address it downloads from must also be in the page's CSP (`packaging/web/index.html`).
 - A window of the zuujis.com desktop is about 560x640: keep a question, its answers and its feedback visible.
 - No paid developer accounts (Apple, Google, Microsoft). Mac builds sign with the person's own certificate, or ad
   hoc; on the owner's Mac that is `CODESIGN_ID`.
