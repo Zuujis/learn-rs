@@ -1,0 +1,80 @@
+# Zuujis Learn
+
+Short lessons in many subjects, for any age. Each lesson shows and plays a thing first, then lets you practise it.
+No account, no ads, no timers, no penalties, and a missed question comes back. Subjects so far: music, maths,
+science.
+
+The web version will be at learn.zuujis.com. The same program runs on macOS, Windows and Linux. Nothing is
+released yet.
+
+## Where it runs
+
+| System | Processors |
+| --- | --- |
+| Web (also how phones and tablets use it) | any current browser with WebAssembly |
+| macOS 11 or newer | Apple Silicon and Intel |
+| Windows | x86_64 and ARM64 |
+| Linux | x86_64 and ARM64 |
+
+There are no native Android or iOS apps. Downloads will be on the
+[releases page](https://github.com/zuujiscom/learn-rs/releases).
+
+### Opening a downloaded app
+
+We do not pay for developer certificates, so the downloads are not notarised or signed by a company.
+
+- **macOS:** the first time, open it, then go to System Settings > Privacy & Security and choose "Open Anyway".
+- **Windows:** SmartScreen may warn you; choose "More info", then "Run anyway".
+
+Each release lists a SHA-256 checksum for every file in `SHA256SUMS`. If you would rather not trust a download,
+build it yourself.
+
+## Building
+
+You need [Rust](https://rustup.rs); the version and targets are in `rust-toolchain.toml`. On Linux, also install
+the ALSA headers (`libasound2-dev` on Debian and Ubuntu).
+
+```bash
+cargo run --release -p learn
+```
+
+```bash
+cargo test
+```
+
+On a Mac, `packaging/macos/bundle.sh` makes `Zuujis Learn.app` in `dist/macos`. It signs with your own free Apple
+Development certificate if you have one (any Apple ID can make one in Xcode), or ad hoc if not. Set `CODESIGN_ID`
+to pick a certificate.
+
+For the web:
+
+```bash
+cargo install --locked wasm-bindgen-cli --version 0.2.129
+```
+
+```bash
+packaging/web/package.sh
+```
+
+That makes `dist/web`, a folder any static web server can serve. The app's WebAssembly is gzipped and split into
+parts that are fetched at once and joined by a small loader. `packaging/web/_headers` lists the headers to send.
+If `wasm-opt` is installed, the script also uses it to make the app smaller.
+
+## Layout
+
+- `content/`: the lessons, as data.
+- `crates/core/`: reads lessons, makes questions, draws figures, makes sounds. No screen code.
+- `crates/ui/`: the screens, shared by every version.
+- `apps/`: the desktop app, the web app and the web loader.
+
+To add or fix a lesson, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Privacy
+
+The program sends nothing anywhere and has no accounts or analytics. Best scores are kept on your device. The web
+version only loads its own files.
+
+## Licence
+
+The program is [AGPL-3.0-or-later](LICENSE). The lessons are [CC BY-SA 4.0](content/LICENSE.md). See also
+[CREDITS.md](CREDITS.md).

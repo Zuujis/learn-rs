@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The browser console reports two blocked inline styles. They belong to egui's layer for HTML embedded in the
+     app, which nothing here uses, so the policy stays strict. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zuujis Learn</title>
+<meta name="description" content="Short lessons with practice in music, maths and science, for any age. No account needed.">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f0fdfa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1716" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://learn.zuujis.com/">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./start.js"></script>
+</head>
+<body>
+<canvas id="learn_canvas"></canvas>
+<div id="learn_loading"><p>Loading Zuujis Learn…</p></div>
+<noscript><p>Zuujis Learn needs JavaScript and WebAssembly.</p></noscript>
+</body>
+</html>

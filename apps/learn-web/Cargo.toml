@@ -1,0 +1,19 @@
+[package]
+name = "learn-web"
+description = "Zuujis Learn in the browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+learn-ui.workspace = true
+eframe = { workspace = true, features = ["default_fonts", "glow", "links", "persistence"] }
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = ["Window", "Document", "Element", "Node", "HtmlCanvasElement", "Location", "EventTarget", "MessageEvent", "console"] }

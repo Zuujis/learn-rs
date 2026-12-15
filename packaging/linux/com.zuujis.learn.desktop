@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Zuujis Learn
+Comment=Short lessons for any age
+Exec=learn
+Icon=com.zuujis.learn
+Categories=Education;
+Terminal=false

@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/zuujiscom/learn-rs"
+
+[workspace.dependencies]
+learn-core = { path = "crates/core", version = "0.1.0" }
+learn-ui = { path = "crates/ui", version = "0.1.0" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+# Engraves the music notation.
+acorde-core = "=3.3.0"
+acorde-render-svg = "=3.3.0"
+eframe = { version = "0.38.0", default-features = false }
+resvg = { version = "0.51.0", default-features = false }
+rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
+log = "0.4"
+web-time = "1"
+wasm-bindgen = "=0.2.129"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = "0.3"
+flate2 = "1"
+egui_kittest = "0.38.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+overflow-checks = true
+strip = true
+
+# The web build: smallest download.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = "fat"

@@ -1,0 +1,189 @@
+//! Zuujis Learn's screens. The same app runs on a computer and in a web page: subjects, lessons that show and play a
+//! thing before asking about it, and rounds of practice. Nothing needs an account and nothing leaves the device.
+
+mod picture;
+mod screens;
+mod sound;
+
+use std::collections::BTreeMap;
+
+use eframe::egui::{self, Color32, FontFamily::Proportional, FontId, TextStyle, Theme};
+use learn_core::{
+    content::{Catalog, Lesson, Subject},
+    session::{Score, Session},
+};
+
+/// Where the best scores are kept, on this device only.
+const BEST: &str = "best";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tab {
+    Learn,
+    Practise,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Page {
+    Home,
+    Subject(usize),
+    Lesson { subject: usize, lesson: usize, tab: Tab },
+}
+
+pub struct LearnApp {
+    catalog: Catalog,
+    page: Page,
+    /// The round being practised, and whether its score has been kept.
+    session: Option<Session>,
+    kept: bool,
+    level: usize,
+    /// The best round of each lesson, by `subject/lesson`.
+    best: BTreeMap<String, Score>,
+    player: sound::Player,
+    pictures: picture::Pictures,
+    /// Set when the page changes, so the new one starts at its top.
+    to_top: bool,
+}
+
+fn seed() -> u32 {
+    let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).unwrap_or_default();
+    now.subsec_nanos() ^ now.as_secs() as u32
+}
+
+/// Larger words and buttons than usual, in teal, in the light and the dark theme.
+fn style(ctx: &egui::Context) {
+    ctx.all_styles_mut(|style| {
+        style.text_styles = [
+            (TextStyle::Heading, FontId::new(28.0, Proportional)),
+            (TextStyle::Body, FontId::new(18.0, Proportional)),
+            (TextStyle::Button, FontId::new(18.0, Proportional)),
+            (TextStyle::Small, FontId::new(14.0, Proportional)),
+            (TextStyle::Monospace, FontId::monospace(16.0)),
+        ]
+        .into();
+        style.spacing.item_spacing = egui::vec2(8.0, 10.0);
+        style.spacing.button_padding = egui::vec2(14.0, 10.0);
+        style.spacing.interact_size.y = 44.0;
+    });
+    let rgb = Color32::from_rgb;
+    for (theme, page, card, ink, line, accent) in [
+        (
+            Theme::Light,
+            rgb(0xf0, 0xfd, 0xfa),
+            Color32::WHITE,
+            rgb(0x10, 0x22, 0x1f),
+            rgb(0xc9, 0xe4, 0xdf),
+            rgb(0x0f, 0x76, 0x6e),
+        ),
+        (
+            Theme::Dark,
+            rgb(0x0d, 0x17, 0x16),
+            rgb(0x16, 0x24, 0x1f),
+            rgb(0xea, 0xf7, 0xf4),
+            rgb(0x2b, 0x42, 0x3d),
+            rgb(0x2d, 0xd4, 0xbf),
+        ),
+    ] {
+        ctx.style_mut_of(theme, |style| {
+            let visuals = &mut style.visuals;
+            visuals.panel_fill = page;
+            visuals.window_fill = card;
+            visuals.override_text_color = Some(ink);
+            visuals.hyperlink_color = accent;
+            visuals.selection.bg_fill = accent.gamma_multiply(0.35);
+            visuals.selection.stroke.color = accent;
+            for widget in [&mut visuals.widgets.inactive, &mut visuals.widgets.hovered, &mut visuals.widgets.active] {
+                widget.weak_bg_fill = card;
+                widget.bg_stroke = egui::Stroke::new(1.5, line);
+            }
+            visuals.widgets.hovered.bg_stroke.color = accent;
+            visuals.widgets.active.bg_stroke.color = accent;
+            visuals.widgets.noninteractive.bg_stroke.color = line;
+        });
+    }
+}
+
+impl LearnApp {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        style(&cc.egui_ctx);
+        // The lessons are compiled in and the tests load them, so a broken one never gets as far as a release.
+        let catalog = Catalog::load().expect("the built-in lessons load");
+        let best = cc.storage.and_then(|storage| eframe::get_value(storage, BEST)).unwrap_or_default();
+        Self {
+            catalog,
+            page: Page::Home,
+            session: None,
+            kept: false,
+            level: 0,
+            best,
+            player: sound::Player::new(),
+            pictures: picture::Pictures::default(),
+            to_top: false,
+        }
+    }
+
+    fn subject(&self, subject: usize) -> &Subject {
+        &self.catalog.subjects[subject]
+    }
+
+    fn lesson(&self, subject: usize, lesson: usize) -> &Lesson {
+        &self.subject(subject).lessons[lesson]
+    }
+
+    fn go(&mut self, page: Page) {
+        let same_lesson = matches!(
+            (self.page, page),
+            (Page::Lesson { subject: a, lesson: b, .. }, Page::Lesson { subject: c, lesson: d, .. }) if a == c && b == d
+        );
+        if !same_lesson {
+            self.session = None;
+            self.level = 0;
+        }
+        self.player.stop();
+        self.page = page;
+        self.to_top = true;
+    }
+
+    fn start_round(&mut self) {
+        let Page::Lesson { subject, lesson, .. } = self.page else { return };
+        self.session = Some(Session::new(&self.lesson(subject, lesson).practice, self.level, seed()));
+        self.kept = false;
+        self.to_top = true;
+    }
+
+    /// Where the app is, as `""`, `"subject"` or `"subject/lesson"`, for a web page's address.
+    pub fn address(&self) -> String {
+        match self.page {
+            Page::Home => String::new(),
+            Page::Subject(s) => self.subject(s).id.to_owned(),
+            Page::Lesson { subject, lesson, .. } => {
+                format!("{}/{}", self.subject(subject).id, self.lesson(subject, lesson).id)
+            }
+        }
+    }
+
+    /// Goes to an [`address`](Self::address). One that names nothing goes to the nearest page that exists.
+    pub fn open(&mut self, address: &str) {
+        let mut parts = address.split('/');
+        let subject = parts.next().and_then(|id| self.catalog.subjects.iter().position(|s| s.id == id));
+        let lesson =
+            parts.next().zip(subject).and_then(|(id, s)| self.subject(s).lessons.iter().position(|l| l.id == id));
+        let page = match (subject, lesson) {
+            (Some(subject), Some(lesson)) => Page::Lesson { subject, lesson, tab: Tab::Learn },
+            (Some(subject), None) => Page::Subject(subject),
+            _ => Page::Home,
+        };
+        if self.address() != address {
+            self.go(page);
+        }
+    }
+}
+
+impl eframe::App for LearnApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.show(ui);
+    }
+
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        eframe::set_value(storage, BEST, &self.best);
+    }
+}

@@ -1,0 +1,60 @@
+# cargo-deny policy. `cargo deny check` and `cargo audit` must both pass. Every exception below says why it is there.
+
+[graph]
+# What is released.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+    "wasm32-unknown-unknown",
+]
+
+[advisories]
+# Vulnerable, unmaintained, unsound and yanked crates all fail the check.
+version = 2
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+ignore = [
+    # zbus_names, zvariant and zvariant_derive: no longer maintained as separate crates since they were merged into zbus 6, with no
+    # known vulnerability. Linux only, through egui's screen reader support (accesskit_unix), which has not moved
+    # to zbus 6 yet. Remove once it has.
+    { id = "RUSTSEC-2026-0370", reason = "merged into zbus 6; required by accesskit_unix" },
+    { id = "RUSTSEC-2026-0371", reason = "merged into zbus 6; required by accesskit_unix" },
+    { id = "RUSTSEC-2026-0372", reason = "merged into zbus 6; required by accesskit_unix" },
+]
+
+[licenses]
+version = 2
+# Permissive licences only.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.9
+# The fonts egui carries for the app's own words.
+exceptions = [{ crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] }]
+
+[licenses.private]
+# Our own crates.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+
+[sources]
+# crates.io only: no git or other registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
