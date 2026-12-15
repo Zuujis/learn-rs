@@ -49,7 +49,8 @@ jobs:
           git fetch -q --depth 1 "$SOURCE" "$GITHUB_SHA"
           git checkout -q --detach FETCH_HEAD
           version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)"
-          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1; }
+          # Cargo needs a hyphen before a letter (0.0.1-a); the tag is written without it (v0.0.1a).
+          [ "v${version/-/}" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1; }
       - name: System libraries
         if: matrix.kind == 'linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev

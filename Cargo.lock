@@ -1941,7 +1941,7 @@ dependencies = [
 
 [[package]]
 name = "learn"
-version = "0.0.2"
+version = "0.0.1-a"
 dependencies = [
  "eframe",
  "learn-ui",
@@ -1949,7 +1949,7 @@ dependencies = [
 
 [[package]]
 name = "learn-core"
-version = "0.0.2"
+version = "0.0.1-a"
 dependencies = [
  "acorde-core",
  "acorde-render-svg",
@@ -1961,7 +1961,7 @@ dependencies = [
 
 [[package]]
 name = "learn-pack"
-version = "0.0.2"
+version = "0.0.1-a"
 dependencies = [
  "anyhow",
  "egui",
@@ -1970,7 +1970,7 @@ dependencies = [
 
 [[package]]
 name = "learn-ui"
-version = "0.0.2"
+version = "0.0.1-a"
 dependencies = [
  "anyhow",
  "eframe",
@@ -1989,7 +1989,7 @@ dependencies = [
 
 [[package]]
 name = "learn-web"
-version = "0.0.2"
+version = "0.0.1-a"
 dependencies = [
  "eframe",
  "js-sys",
@@ -2001,7 +2001,7 @@ dependencies = [
 
 [[package]]
 name = "learn-web-boot"
-version = "0.0.2"
+version = "0.0.1-a"
 dependencies = [
  "flate2",
  "js-sys",

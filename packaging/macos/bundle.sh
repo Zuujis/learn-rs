@@ -28,7 +28,8 @@ fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BINARY" "$APP/Contents/MacOS/learn"
-sed "s/@VERSION@/$VERSION/g" "$ROOT/packaging/macos/Info.plist" >"$APP/Contents/Info.plist"
+# Cargo writes 0.0.1-a; people see 0.0.1a, and the build number stays digits and dots.
+sed -e "s/@VERSION@/${VERSION/-/}/g" -e "s/@BUILD@/${VERSION%%-*}/g" "$ROOT/packaging/macos/Info.plist" >"$APP/Contents/Info.plist"
 cp "$ROOT/LICENSE" "$ROOT/CREDITS.md" "$APP/Contents/Resources/"
 
 ICONS="$(mktemp -d)/learn.iconset"
@@ -58,7 +59,7 @@ codesign --force --sign "${IDENTITY:--}" "$APP"
 codesign --verify --strict "$APP"
 
 if [ -n "$IDENTITY" ]; then
-  echo "built $APP ($VERSION), signed with your certificate"
+  echo "built $APP (${VERSION/-/}), signed with your certificate"
 else
-  echo "built $APP ($VERSION), ad-hoc signed"
+  echo "built $APP (${VERSION/-/}), ad-hoc signed"
 fi
