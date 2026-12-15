@@ -1,7 +1,7 @@
 # Zuujis Learn
 
 Short lessons in many subjects, for any age. Each lesson shows and plays a thing first, then lets you practise it.
-No account, no ads, no timers, no penalties, and a missed question comes back. Subjects so far: music, maths,
+No account, no ads, no timers, no penalties, and a missed question comes back. Subjects so far: music, math,
 science.
 
 The web version is at [learn.zuujis.com](https://learn.zuujis.com). The same program runs on macOS, Windows and

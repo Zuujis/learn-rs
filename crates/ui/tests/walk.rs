@@ -42,7 +42,7 @@ fn click(app: &mut Harness<'_, LearnApp>, label: &str) {
 fn from_the_first_page_to_an_answer() {
     let mut app = app();
     assert_eq!(app.state().address(), "");
-    click(&mut app, "Maths");
+    click(&mut app, "Math");
     assert_eq!(app.state().address(), "math");
     click(&mut app, "Adding");
     assert_eq!(app.state().address(), "math/adding");
