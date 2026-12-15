@@ -6,7 +6,7 @@ members = ["crates/*", "apps/*"]
 version = "0.0.1-a"
 edition = "2024"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/zuujis-learn/learn-rs"
+repository = "https://gitea.zuujis.com/zuujis-learn/learn-rs"
 
 [workspace.dependencies]
 learn-core = { path = "crates/core", version = "0.0.1-a" }

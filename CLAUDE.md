@@ -2,7 +2,7 @@
 
 Zuujis Learn is the place for teaching, in many subjects (owner, 2026-12-14: "music should be the place to make
 music. learn should be teaching stuff"; "we need to teach a lot of different subjects so prepare for that. we want
-this to be really good"). Making music stays on music.zuujis.com. Repo: `zuujis-learn/learn-rs`. Open source and public on GitHub:
+this to be really good"). Making music stays on music.zuujis.com. Repo: `zuujis-learn/learn-rs`. Open source and public on Gitea (gitea.zuujis.com):
 **keep server names, hosts and paths on our boxes out of every file here.**
 
 It is an egui app like the Craft apps (macOS, Windows, Linux and web), not a server: the web version is a static

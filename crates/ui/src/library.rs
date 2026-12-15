@@ -9,8 +9,10 @@ use std::{
 use eframe::egui;
 use learn_core::content::{self, FORMAT, Index, Lesson};
 
-/// Where the published lessons are. The web page's security policy names this too.
-const PUBLISHED: &str = "https://zuujis-learn.github.io";
+/// Where the published lessons are: the files Gitea serves for the `zuujis-learn` organization. Gitea's programming
+/// interface is used because it allows pages from other addresses to read the files, which the web version needs.
+/// The web page's security policy names this too.
+const PUBLISHED: &str = "https://gitea.zuujis.com/api/v1/repos/zuujis-learn";
 
 /// Where lessons come from.
 pub enum Source {
@@ -233,10 +235,15 @@ fn deliver(inbox: &Inbox, want: Want, bytes: Result<Vec<u8>, String>) {
 }
 
 /// The address of a file. A lesson's carries its checksum, so an old copy kept along the way is not used for it.
+/// The list of subjects is a file on the `main` branch of `zuujis-learn.github.io`; each subject's files are on the
+/// `gh-pages` branch of its own repository.
 fn address(base: &str, want: &Want) -> String {
     match want {
-        Want::Lesson { sha256, .. } => format!("{base}/{}?v={}", want.path(), sha256.get(..12).unwrap_or_default()),
-        _ => format!("{base}/{}", want.path()),
+        Want::Subjects => format!("{base}/zuujis-learn.github.io/raw/subjects.toml?ref=main"),
+        Want::Index(subject) => format!("{base}/{subject}/raw/index.toml?ref=gh-pages"),
+        Want::Lesson { subject, lesson, sha256 } => {
+            format!("{base}/{subject}/raw/{lesson}.toml?ref=gh-pages&v={}", sha256.get(..12).unwrap_or_default())
+        }
     }
 }
 

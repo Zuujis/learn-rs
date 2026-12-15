@@ -8,7 +8,7 @@ The web version is at [learn.zuujis.com](https://learn.zuujis.com). The same pro
 Linux.
 
 The lessons are not built into the program. Each subject is its own repository in
-[zuujis-learn](https://github.com/zuujis-learn), and the program downloads a lesson when you open it.
+[zuujis-learn](https://gitea.zuujis.com/zuujis-learn), and the program downloads a lesson when you open it.
 
 ## Where it runs
 
@@ -20,7 +20,7 @@ The lessons are not built into the program. Each subject is its own repository i
 | Linux | x86_64 and ARM64 |
 
 There are no native Android or iOS apps. Downloads will be on the
-[releases page](https://github.com/zuujis-learn/learn-rs/releases).
+[releases page](https://gitea.zuujis.com/zuujis-learn/learn-rs/releases).
 
 ### Opening a downloaded app
 
