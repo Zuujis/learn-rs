@@ -28,8 +28,10 @@ folder. GitHub is its home and builds it (`.github/workflows/`); no third-party 
 - The browser's phone emulation reports the canvas size wrongly (text looks twice as big); test at a width of 768
   or more, or delete `ResizeObserverEntry.prototype.devicePixelContentBoxSize` in a copy of `start.js`.
 
-v0.0.1 is released and the web version is live at https://learn.zuujis.com (2026-12-14). The live copy is
-updated by rebuilding and copying the web folder; a GitHub release does not update it.
+v0.0.1a is the current version (2026-12-14; `0.0.1-a` in `Cargo.toml`, tag `v0.0.1a`) and the web version is live at
+https://learn.zuujis.com. The live copy is updated by rebuilding and copying the web folder; a GitHub release does not
+update it. `package.sh` adds a build id to the addresses of the scripts and style, because browsers keep those for
+days; any new file the page loads under a fixed name needs the same. Test an update in a browser that had the old one.
 
 Not yet done: hub registration (`learn` in site-kit `desktop.rs` APPS, open access, allow `autoplay`, no panels,
 icon from `web/icon-512.png`). It needs the owner's go-ahead. The music lessons still on music.zuujis.com come out

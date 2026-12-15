@@ -49,4 +49,21 @@ rm "$WASM"
 cp "$HERE/index.html" "$HERE/style.css" "$HERE/start.js" "$HERE/manifest.webmanifest" "$HERE/_headers" "$OUT/"
 cp "$ROOT/web/icon.svg" "$ROOT/web/apple-touch-icon.png" "$ROOT/web/icon-192.png" "$ROOT/web/icon-512.png" "$OUT/"
 cp "$ROOT/LICENSE" "$ROOT/CREDITS.md" "$OUT/"
+# Browsers may keep a script or style for days (some CDNs tell them to), and an old script cannot start a new app. So
+# every build gives the files the page loads an address of their own. The page itself must not be cached that long.
+if command -v sha256sum >/dev/null; then sum="sha256sum"; else sum="shasum -a 256"; fi
+build="$(cd "$OUT" && cat app/learn-web.js app/parts.txt boot.js boot_bg.wasm start.js style.css | $sum | cut -c1-12)"
+
+# Rewrites one address in one file, and stops the build if it is not there to rewrite.
+address() {
+  grep -qF -- "$2" "$OUT/$1" || { echo "error: $2 not found in $1" >&2; exit 1; }
+  sed "s|$2|$3|" "$OUT/$1" >"$OUT/$1.new"
+  mv "$OUT/$1.new" "$OUT/$1"
+}
+address index.html './style.css' "./style.css?v=$build"
+address index.html './start.js' "./start.js?v=$build"
+address start.js './boot.js' "./boot.js?v=$build"
+address start.js 'init();' "init({ module_or_path: './boot_bg.wasm?v=$build' });"
+address boot.js './app/learn-web.js' "./app/learn-web.js?v=$build"
+
 echo "web: app $whole bytes, sent as $packed bytes of gzip in $count part(s) -> $OUT"
