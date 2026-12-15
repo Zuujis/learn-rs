@@ -101,9 +101,9 @@ mod system {
             let audio = self.audio.borrow();
             let Some(audio) = audio.as_ref() else { return };
             let rate = audio.sample_rate();
-            let mut samples = synth::render(sound, rate as u32);
+            let samples = synth::render(sound, rate as u32);
             let Ok(buffer) = audio.create_buffer(1, samples.len().max(1) as u32, rate) else { return };
-            if buffer.copy_to_channel(&mut samples, 0).is_err() {
+            if buffer.copy_to_channel(&samples, 0).is_err() {
                 return;
             }
             let Ok(source) = audio.create_buffer_source() else { return };
