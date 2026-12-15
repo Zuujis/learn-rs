@@ -13,5 +13,5 @@ workspace = true
 [dependencies]
 learn-core.workspace = true
 anyhow.workspace = true
-# The fonts the app draws with, to find characters it could not show.
-eframe = { workspace = true, features = ["default_fonts"] }
+# The fonts the app draws with, to find characters it could not show. Not `eframe`: this runs without a screen.
+egui = { version = "0.38", features = ["default_fonts"] }

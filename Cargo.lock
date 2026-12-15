@@ -1964,7 +1964,7 @@ name = "learn-pack"
 version = "0.0.2"
 dependencies = [
  "anyhow",
- "eframe",
+ "egui",
  "learn-core",
 ]
 

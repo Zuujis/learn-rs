@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use anyhow::{bail, ensure};
-use eframe::egui::{self, FontId};
+use egui::FontId;
 use learn_core::{
     content::Lesson,
     pack::{self, Packed},
