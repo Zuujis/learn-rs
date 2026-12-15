@@ -6,15 +6,15 @@ this to be really good"). Making music stays on music.zuujis.com. Repo: `zuujis-
 **keep server names, hosts and paths on our boxes out of every file here.**
 
 It is an egui app like the Craft apps (macOS, Windows, Linux and web), not a server: the web version is a static
-folder. GitHub is its home and builds it (`.github/workflows/`); no third-party actions.
+folder. Gitea is its home (gitea.zuujis.com/zuujis-learn/learn-rs); `.gitea/workflows/check.yml` checks it; no third-party actions. Release builds for every platform are not on Gitea yet.
 
 - **For any age:** show and play a thing before asking about it, short plain words, large notation and buttons, no
   timers or penalties, missed questions come back, nothing needs an account.
 - **Teach only what is correct.** Check every written fact against the source named in the lesson file, and set
   `checked` to the day you did. A picture that is not to scale says so.
-- Lessons are not in this repo (owner, 2026-12-14). Each subject is a public repo in the `zuujis-learn` GitHub org
-  (`subject.toml`, `lessons/<id>.toml`), published by `.github/workflows/lessons.yml` to its `gh-pages` branch;
-  `zuujis-learn.github.io` lists the subjects. The app downloads them when opened and checks each lesson's checksum.
+- Lessons are not in this repo (owner, 2026-12-14). Each subject is a public repo in the `zuujis-learn` org on Gitea
+  (`subject.toml`, `lessons/<id>.toml`), read straight from its `main` branch (no publishing step);
+  the repo `zuujis-learn.github.io` (a name kept from before) lists the subjects. The app downloads them when opened and checks each lesson's checksum.
   `fixtures/` holds test copies only. Keep lessons as data; add code only for a new generator or figure, and raise
   `content::FORMAT` when older apps could not show a lesson.
 - Best scores stay on the device. The program only downloads lessons; it sends nothing about the person. A new
@@ -29,7 +29,7 @@ folder. GitHub is its home and builds it (`.github/workflows/`); no third-party 
   or more, or delete `ResizeObserverEntry.prototype.devicePixelContentBoxSize` in a copy of `start.js`.
 
 v0.0.1a is the current version (2026-12-14; `0.0.1-a` in `Cargo.toml`, tag `v0.0.1a`) and the web version is live at
-https://learn.zuujis.com. The live copy is updated by rebuilding and copying the web folder; a GitHub release does not
+https://learn.zuujis.com. The live copy is updated by rebuilding and copying the web folder; a release does not
 update it. `package.sh` adds a build id to the addresses of the scripts and style, because browsers keep those for
 days; any new file the page loads under a fixed name needs the same. Test an update in a browser that had the old one.
 

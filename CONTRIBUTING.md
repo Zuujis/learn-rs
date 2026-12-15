@@ -36,7 +36,7 @@ instead of showing the lesson wrongly.
 
 ## Sending a change
 
-Run these first; GitHub runs them again on your pull request.
+Run these first; Gitea runs them again on your pull request.
 
 ```bash
 cargo fmt --all --check

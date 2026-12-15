@@ -75,7 +75,7 @@ To add or fix a lesson, see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Privacy
 
 There are no accounts, ads or analytics, and nothing about you is sent. The program downloads the lessons from
-GitHub Pages, so GitHub sees those requests as it would for any web page. Best scores are kept on your device. Copies
+gitea.zuujis.com, which sees those requests as it would for any web page. Best scores are kept on your device. Copies
 of downloaded lessons are kept by the desktop programs, so a lesson you have opened also opens without a connection.
 
 ## Licence
