@@ -55,6 +55,7 @@ pub enum Want {
 }
 
 impl Want {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn path(&self) -> String {
         match self {
             Self::Subjects => "subjects.toml".to_owned(),
