@@ -1,0 +1,97 @@
+# Builds the Linux and web downloads for a version tag (v1.2.3) and puts them in a draft release.
+# The Mac downloads are built on a Mac: packaging/publish.sh adds them, writes SHA256SUMS and publishes.
+# There is no Windows builder yet.
+# "Run workflow" on a branch builds everything and keeps nothing.
+# Plain shell steps only: the runners have no Node, so no `uses:` actions.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, host: x86_64-host, kind: linux }
+          - { name: linux-arm64, host: aarch64-host, kind: linux }
+          - { name: web, host: x86_64-host, kind: web }
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      CARGO_INCREMENTAL: "0"
+      PLATFORM: ${{ matrix.name }}
+    steps:
+      - name: Checkout
+        run: |
+          set -euo pipefail
+          url=${GITHUB_SERVER_URL%/}
+          export GIT_TERMINAL_PROMPT=0
+          job=$(mktemp -d)
+          { echo "JOB_TMP=$job"; echo "CARGO_TARGET_DIR=$job/target"; } >>"$GITHUB_ENV"
+          git init -q .
+          git fetch -q --depth 1 "$url/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --format='%h %s'
+
+      - name: Version
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)
+          # Cargo needs a hyphen before a letter (0.0.1-a); the tag is written without it (v0.0.1a).
+          tag=v${version/-/}
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "tag $GITHUB_REF_NAME, but Cargo.toml says $version" >&2
+            exit 1
+          fi
+          echo "NAME=zuujis-learn-$tag-$PLATFORM" >>"$GITHUB_ENV"
+
+      - name: Build for Linux
+        if: matrix.kind == 'linux'
+        run: |
+          set -euo pipefail
+          cargo build --locked --release -p learn
+          mkdir "$JOB_TMP/$NAME"
+          cp "$CARGO_TARGET_DIR/release/learn" LICENSE CREDITS.md packaging/linux/com.zuujis.learn.desktop "$JOB_TMP/$NAME/"
+          cp web/icon-512.png "$JOB_TMP/$NAME/com.zuujis.learn.png"
+          tar -C "$JOB_TMP" -czf "$JOB_TMP/$NAME.tar.gz" "$NAME"
+
+      - name: Build for the web
+        if: matrix.kind == 'web'
+        run: |
+          set -euo pipefail
+          LEARN_WEB_OUT="$JOB_TMP/$NAME" packaging/web/package.sh
+          tar -C "$JOB_TMP" -czf "$JOB_TMP/$NAME.tar.gz" "$NAME"
+
+      - name: Add it to the draft release
+        if: github.ref_type == 'tag'
+        env:
+          TOKEN: ${{ gitea.token }}
+        run: |
+          set -euo pipefail
+          api=${GITHUB_SERVER_URL%/}/api/v1/repos/$GITHUB_REPOSITORY
+          tag=$GITHUB_REF_NAME
+          call() { printf 'header = "Authorization: token %s"\n' "$TOKEN" | curl -sS --fail-with-body --retry 3 -K - "$@"; }
+          release_id() {
+            call "$api/releases?limit=50" |
+              python3 -I -c 'import json, sys; print(next((r["id"] for r in json.load(sys.stdin) if r["tag_name"] == sys.argv[1]), ""))' "$tag"
+          }
+          id=$(release_id)
+          if [ -z "$id" ]; then
+            # Another platform's job may make it first.
+            call -X POST -H 'Content-Type: application/json' "$api/releases" -o /dev/null \
+              -d "{\"tag_name\":\"$tag\",\"name\":\"$tag\",\"draft\":true}" || true
+            id=$(release_id)
+          fi
+          [ -n "$id" ] || { echo "could not make the release $tag" >&2; exit 1; }
+          call -X POST "$api/releases/$id/assets?name=$NAME.tar.gz" -F "attachment=@$JOB_TMP/$NAME.tar.gz" -o /dev/null
+          echo "uploaded $NAME.tar.gz"
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "${JOB_TMP:?}"

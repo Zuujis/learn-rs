@@ -6,7 +6,9 @@ this to be really good"). Making music stays on music.zuujis.com. Repo: `zuujis-
 **keep server names, hosts and paths on our boxes out of every file here.**
 
 It is an egui app like the Craft apps (macOS, Windows, Linux and web), not a server: the web version is a static
-folder. Gitea is its home (gitea.zuujis.com/zuujis-learn/learn-rs); `.gitea/workflows/check.yml` checks it; no third-party actions. Release builds for every platform are not on Gitea yet.
+folder. Gitea is its home (gitea.zuujis.com/zuujis-learn/learn-rs); `.gitea/workflows/check.yml` checks it; no third-party actions. A `v<version>`
+tag runs `release.yml` (Linux and web, into a draft release); `packaging/publish.sh <tag>` on a Mac adds the Mac
+downloads and publishes. There is no Windows builder yet.
 
 - **For any age:** show and play a thing before asking about it, short plain words, large notation and buttons, no
   timers or penalties, missed questions come back, nothing needs an account.
