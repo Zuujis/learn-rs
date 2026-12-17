@@ -27,7 +27,7 @@ ureq.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
-web-sys = { workspace = true, features = ["Window", "Response", "EventTarget", "AudioContext", "AudioContextState", "BaseAudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioScheduledSourceNode", "AudioDestinationNode", "AudioNode"] }
+web-sys = { workspace = true, features = ["Window", "Request", "RequestCache", "RequestInit", "Response", "EventTarget", "AudioContext", "AudioContextState", "BaseAudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioScheduledSourceNode", "AudioDestinationNode", "AudioNode"] }
 
 [dev-dependencies]
 egui_kittest = { workspace = true, features = ["eframe"] }

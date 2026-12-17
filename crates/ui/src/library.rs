@@ -315,7 +315,12 @@ mod fetch {
 
     async fn download(address: String, limit: usize) -> Result<Vec<u8>, JsValue> {
         let window = web_sys::window().ok_or("no window")?;
-        let response: web_sys::Response = JsFuture::from(window.fetch_with_str(&address)).await?.dyn_into()?;
+        // Gitea lets browsers keep the list of subjects for hours; ask the server every time, so a new subject or
+        // lesson shows as soon as it is on main.
+        let init = web_sys::RequestInit::new();
+        init.set_cache(web_sys::RequestCache::NoCache);
+        let request = window.fetch_with_str_and_init(&address, &init);
+        let response: web_sys::Response = JsFuture::from(request).await?.dyn_into()?;
         if !response.ok() {
             return Err(format!("the server answered {}", response.status()).into());
         }
