@@ -1,8 +1,9 @@
 //! What lessons are, and how downloaded ones are read. Lessons are not part of the program: each subject is published
 //! on its own, and everything that arrives is treated as untrusted until it has been checked here.
 //!
-//! Published files: `subjects.toml` names the subjects, `<subject>/index.toml` describes one and lists its lessons with
-//! a checksum for each, and `<subject>/<lesson>.toml` is a lesson.
+//! The program reads `subjects.toml` from the `subjects` repository, then each subject's repository as it is on its
+//! `main` branch (`subject.toml` and `lessons/<id>.toml`, see `archive` and `pack`). `learn-pack` can also lay a subject
+//! out as `<subject>/index.toml`, which lists its lessons with a checksum for each, and `<subject>/<lesson>.toml`.
 
 use anyhow::{Context, ensure};
 use serde::{Deserialize, Serialize};
@@ -10,12 +11,13 @@ use sha2::{Digest, Sha256};
 
 use crate::{figures, generate};
 
-/// The newest kind of lesson this program can open. It goes up when a lesson needs something older programs lack.
+/// The newest kind of lesson this program can open. It goes up when a lesson needs something older programs lack;
+/// an older program cannot read such a lesson and leaves it out.
 pub const FORMAT: u16 = 1;
 /// The largest file that will be read.
 pub const MAX_BYTES: usize = 128 * 1024;
 const MAX_SUBJECTS: usize = 64;
-const MAX_LESSONS: usize = 200;
+pub const MAX_LESSONS: usize = 200;
 
 #[derive(Serialize, Deserialize)]
 pub struct Subjects {

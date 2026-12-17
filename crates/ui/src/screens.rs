@@ -3,7 +3,7 @@
 use eframe::egui::{self, Align, Button, Key, Layout, Modifiers, RichText, ScrollArea, text::LayoutJob};
 use learn_core::{figures, session::Score};
 
-use crate::{LearnApp, Load, Page, Tab, picture};
+use crate::{LearnApp, Page, Tab, picture};
 
 /// The widest the column of words gets, so lines stay easy to read.
 const COLUMN: f32 = 560.0;
@@ -156,20 +156,10 @@ impl LearnApp {
         });
         let shelf = self.subject(subject);
         let entry = &shelf.index.lesson[lesson];
-        let (folder, id) = (shelf.id.clone(), entry.id.clone());
         ui.heading(&entry.title);
-        match self.library.lesson(&folder, &id) {
-            Some(Load::Ready(_)) => match tab {
-                Tab::Learn => self.learn(ui, subject, lesson, &mut to),
-                Tab::Practise => self.practise(ui, subject, lesson, &mut to),
-            },
-            Some(Load::Failed(why)) => {
-                if failed(ui, "This lesson could not be opened.", why) {
-                    self.library.forget_lesson(&folder, &id);
-                    self.library.want_lesson(&folder, &id);
-                }
-            }
-            _ => waiting(ui, "Getting this lesson…"),
+        match tab {
+            Tab::Learn => self.learn(ui, subject, lesson, &mut to),
+            Tab::Practise => self.practise(ui, subject, lesson, &mut to),
         }
         if let Some(page) = to {
             self.go(page);
@@ -178,8 +168,7 @@ impl LearnApp {
 
     fn learn(&mut self, ui: &mut egui::Ui, subject: usize, lesson: usize, to: &mut Option<Page>) {
         // Not through `self.lesson`, which would borrow the player and the pictures too.
-        let shelf = &self.library.shelves()[subject];
-        let Some(Load::Ready(shown)) = self.library.lesson(&shelf.id, &shelf.index.lesson[lesson].id) else { return };
+        let Some(shown) = self.library.shelves()[subject].lessons.get(lesson) else { return };
         for step in &shown.step {
             ui.add_space(8.0);
             ui.label(RichText::new(&step.title).size(22.0).strong());

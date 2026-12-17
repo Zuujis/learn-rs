@@ -20,12 +20,13 @@ To check a subject before sending it, from this repository:
 cargo run --release -p learn-pack -- ../music ../music-packed
 ```
 
-It refuses an incomplete lesson and says which file is at fault. Publishing runs the same check.
+It refuses an incomplete lesson and says which file is at fault. There is no publishing step: the app reads each
+subject from its `main` branch, so a lesson pushed there shows the next time the app is opened. Check it first.
 
 A new subject also needs its name added to `subjects.toml` in
 [subjects](https://gitea.zuujis.com/zuujis-learn/subjects). A new kind of question or picture
-needs a new version of the app first: raise `FORMAT` in `crates/core/src/content.rs`, so older apps ask for an update
-instead of showing the lesson wrongly.
+needs a new version of the app first: raise `FORMAT` in `crates/core/src/content.rs`. Older apps cannot read such a lesson
+and leave it out, so release the new app before pushing the lesson.
 
 ## What a lesson must do
 

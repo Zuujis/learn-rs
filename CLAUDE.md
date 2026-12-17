@@ -16,7 +16,8 @@ downloads and publishes. There is no Windows builder yet.
   `checked` to the day you did. A picture that is not to scale says so.
 - Lessons are not in this repo (owner, 2026-12-14). Each subject is a public repo in the `zuujis-learn` org on Gitea
   (`subject.toml`, `lessons/<id>.toml`), read straight from its `main` branch (no publishing step);
-  the repo `subjects` lists the subjects. The app downloads them when opened and checks each lesson's checksum.
+  the repo `subjects` lists the subjects. The app downloads each subject as one archive (`archive/main.tar.gz`) when opened, checks every file
+  (`learn_core::archive`, `pack::build`) and leaves out a lesson it cannot read.
   `fixtures/` holds test copies only. Keep lessons as data; add code only for a new generator or figure, and raise
   `content::FORMAT` when older apps could not show a lesson.
 - Best scores stay on the device. The program only downloads lessons; it sends nothing about the person. A new

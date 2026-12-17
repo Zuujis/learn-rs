@@ -1,5 +1,6 @@
 //! Zuujis Learn's lessons and questions. Nothing here draws on a screen or makes a noise.
 
+pub mod archive;
 pub mod content;
 pub mod figures;
 pub mod generate;

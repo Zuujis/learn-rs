@@ -1,11 +1,14 @@
 //! Turns a subject's folder, as its authors write it (`subject.toml` and `lessons/*.toml`), into the files that are
-//! published. Anything the program would refuse is refused here first.
+//! published. Anything the program would refuse is refused here first. The app reads a subject the same way.
 
 use std::{fs, path::Path};
 
 use anyhow::{Context, ensure};
 
-use crate::content::{self, About, Entry, FORMAT, Index, Lesson};
+use crate::{
+    archive::Files,
+    content::{self, About, Entry, FORMAT, Index, Lesson},
+};
 
 pub struct Packed {
     pub index: Index,
@@ -13,9 +16,14 @@ pub struct Packed {
     pub lessons: Vec<(String, Vec<u8>, Lesson)>,
 }
 
+/// A subject's folder, refusing anything the program would refuse.
 pub fn read(folder: &Path) -> anyhow::Result<Packed> {
-    let about = fs::read_to_string(folder.join("subject.toml")).context("subject.toml")?;
-    let about: About = toml::from_str(&about).context("subject.toml")?;
+    build(files(folder)?, true)
+}
+
+/// The files in a subject's folder, as the authors wrote them.
+pub fn files(folder: &Path) -> anyhow::Result<Files> {
+    let about = fs::read(folder.join("subject.toml")).context("subject.toml")?;
     let mut lessons = Vec::new();
     for file in fs::read_dir(folder.join("lessons")).context("the lessons folder")? {
         let path = file?.path();
@@ -25,11 +33,26 @@ pub fn read(folder: &Path) -> anyhow::Result<Packed> {
         let at = path.display().to_string();
         let id = path.file_stem().and_then(|n| n.to_str()).context("UTF-8 name")?.to_owned();
         ensure!(content::plain_id(&id), "{at}: file name");
-        let bytes = fs::read(&path).with_context(|| at.clone())?;
-        let lesson = content::parse_lesson(&bytes).with_context(|| at.clone())?;
-        lessons.push((id, bytes, lesson));
+        lessons.push((id, fs::read(&path).with_context(|| at.clone())?));
     }
-    ensure!(!lessons.is_empty(), "no lessons");
+    Ok(Files { about, lessons })
+}
+
+/// Reads a subject. When `strict`, a lesson that cannot be read is an error; otherwise it is left out, which is
+/// how an older app passes over a lesson made for a newer one. Either way a subject needs one lesson.
+pub fn build(files: Files, strict: bool) -> anyhow::Result<Packed> {
+    let about = std::str::from_utf8(&files.about).context("subject.toml")?;
+    let about: About = toml::from_str(about).context("subject.toml")?;
+    ensure!(files.lessons.len() <= content::MAX_LESSONS, "too many lessons");
+    let mut lessons = Vec::new();
+    for (id, bytes) in files.lessons {
+        match content::parse_lesson(&bytes) {
+            Ok(lesson) => lessons.push((id, bytes, lesson)),
+            Err(e) if strict => return Err(e.context(format!("lessons/{id}.toml"))),
+            Err(e) => log::warn!("lessons/{id}.toml is left out: {e:#}"),
+        }
+    }
+    ensure!(!lessons.is_empty(), "none of its lessons could be read, so it may need a newer Zuujis Learn");
     lessons.sort_by(|a, b| (a.2.order, &a.0).cmp(&(b.2.order, &b.0)));
     let lesson = lessons
         .iter()

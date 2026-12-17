@@ -8,7 +8,7 @@ The web version is at [learn.zuujis.com](https://learn.zuujis.com). The same pro
 Linux.
 
 The lessons are not built into the program. Each subject is its own repository in
-[zuujis-learn](https://gitea.zuujis.com/zuujis-learn), and the program downloads a lesson when you open it.
+[zuujis-learn](https://gitea.zuujis.com/zuujis-learn), and the program downloads each subject, with all its lessons, when it opens.
 
 ## Where it runs
 
@@ -76,7 +76,7 @@ To add or fix a lesson, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 There are no accounts, ads or analytics, and nothing about you is sent. The program downloads the lessons from
 gitea.zuujis.com, which sees those requests as it would for any web page. Best scores are kept on your device. Copies
-of downloaded lessons are kept by the desktop programs, so a lesson you have opened also opens without a connection.
+of downloaded lessons are kept by the desktop programs, so the lessons also open without a connection.
 
 ## Licence
 

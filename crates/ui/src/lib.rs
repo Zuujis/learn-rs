@@ -1,5 +1,5 @@
 //! Zuujis Learn's screens. The same app runs on a computer and in a web page: subjects, lessons that show and play a
-//! thing before asking about it, and rounds of practice. Lessons are downloaded as they are opened. Nothing needs an
+//! thing before asking about it, and rounds of practice. Each subject is downloaded with all its lessons. Nothing needs an
 //! account and nothing about the learner is sent: scores stay on the device.
 
 mod library;
@@ -15,7 +15,7 @@ use learn_core::{
     session::{Score, Session},
 };
 pub use library::Source;
-use library::{Library, Load, Shelf};
+use library::{Library, Shelf};
 
 /// Where the best scores are kept, on this device only.
 const BEST: &str = "best";
@@ -136,13 +136,8 @@ impl LearnApp {
         &self.library.shelves()[subject]
     }
 
-    /// The lesson itself, once it has been downloaded.
     fn lesson(&self, subject: usize, lesson: usize) -> Option<&Lesson> {
-        let shelf = self.subject(subject);
-        match self.library.lesson(&shelf.id, &shelf.index.lesson[lesson].id) {
-            Some(Load::Ready(lesson)) => Some(lesson),
-            _ => None,
-        }
+        self.subject(subject).lessons.get(lesson)
     }
 
     /// Takes in whatever has been downloaded, and goes where an earlier address asked.
@@ -167,11 +162,6 @@ impl LearnApp {
         self.player.stop();
         self.page = page;
         self.to_top = true;
-        if let Page::Lesson { subject, lesson, .. } = page {
-            let shelf = &self.library.shelves()[subject];
-            let (subject, lesson) = (shelf.id.clone(), shelf.index.lesson[lesson].id.clone());
-            self.library.want_lesson(&subject, &lesson);
-        }
     }
 
     fn start_round(&mut self) {

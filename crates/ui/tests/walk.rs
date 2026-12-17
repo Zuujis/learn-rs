@@ -3,18 +3,11 @@
 use eframe::egui::{Key, vec2};
 use egui_kittest::{Harness, kittest::Queryable};
 use learn_ui::{LearnApp, Source};
-use std::{path::PathBuf, sync::OnceLock};
+use std::path::{Path, PathBuf};
 
-/// The fixtures, laid out as the published lessons are.
-fn published() -> PathBuf {
-    static OUT: OnceLock<PathBuf> = OnceLock::new();
-    OUT.get_or_init(|| {
-        let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("published-{}", std::process::id()));
-        let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures");
-        learn_core::pack::all(fixtures.as_ref(), &out).expect("the fixtures pack");
-        out
-    })
-    .clone()
+/// The test subjects, as their authors write them.
+fn fixtures() -> PathBuf {
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures"))
 }
 
 fn from_source(source: Source) -> Harness<'static, LearnApp> {
@@ -27,7 +20,7 @@ fn from(folder: PathBuf) -> Harness<'static, LearnApp> {
 }
 
 fn app() -> Harness<'static, LearnApp> {
-    from(published())
+    from(fixtures())
 }
 
 fn click(app: &mut Harness<'_, LearnApp>, label: &str) {
@@ -65,8 +58,8 @@ fn from_the_first_page_to_an_answer() {
 fn every_lesson_opens_and_practises() {
     let mut app = app();
     for subject in ["math", "music", "science"] {
-        let index = std::fs::read(published().join(subject).join("index.toml")).expect("index");
-        for lesson in learn_core::content::parse_index(&index).expect("index").lesson {
+        let packed = learn_core::pack::read(&fixtures().join(subject)).expect("the fixtures read");
+        for lesson in packed.index.lesson {
             let address = format!("{subject}/{}", lesson.id);
             app.state_mut().open(&address);
             app.run();
@@ -93,30 +86,41 @@ fn with_nothing_to_download_it_says_so_and_offers_to_try_again() {
     app.get_by_label_contains("Try again");
 }
 
-/// A copy of the published fixtures with one file changed.
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("folder");
+    for entry in std::fs::read_dir(from).expect("folder") {
+        let path = entry.expect("entry").path();
+        let into = to.join(path.file_name().expect("name"));
+        if path.is_dir() {
+            copy(&path, &into);
+        } else {
+            std::fs::copy(&path, &into).expect("copy");
+        }
+    }
+}
+
+/// A copy of the fixtures with one file changed.
 fn changed(name: &str, file: &str, change: impl FnOnce(String) -> String) -> PathBuf {
     let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
-    learn_core::pack::all(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures").as_ref(), &out).expect("packs");
+    let _ = std::fs::remove_dir_all(&out);
+    copy(&fixtures(), &out);
     let text = std::fs::read_to_string(out.join(file)).expect("file");
     std::fs::write(out.join(file), change(text)).expect("write");
     out
 }
 
 #[test]
-fn a_lesson_that_is_not_the_one_listed_is_not_shown() {
-    let mut app = from(changed("tampered", "math/adding.toml", |text| text + "\n# changed\n"));
+fn a_lesson_this_app_cannot_read_is_left_out() {
+    // As a lesson made for a newer app would be.
+    let mut app =
+        from(changed("newer", "math/lessons/adding.toml", |text| format!("needs_a_newer_app = true\n{text}")));
     app.state_mut().open("math/adding");
     app.run();
-    app.get_by_label_contains("This lesson could not be opened.");
-    assert!(app.query_by_label_contains("I am ready to practise").is_none());
-}
-
-#[test]
-fn a_lesson_newer_than_the_app_asks_for_an_update() {
-    let mut app = from(changed("newer", "math/index.toml", |text| text.replace("format = 1", "format = 2")));
-    app.state_mut().open("math/adding");
-    app.run();
-    app.get_by_label_contains("Please update the app");
+    assert_eq!(app.state().address(), "math");
+    assert!(app.query_by_label_contains("Adding").is_none());
+    click(&mut app, "Taking away");
+    click(&mut app, "I am ready to practise");
+    app.get_by_label("1 of 8");
 }
 
 /// Downloads the published lessons over the network: `cargo test -p learn-ui -- --ignored`.

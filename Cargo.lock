@@ -1954,6 +1954,8 @@ dependencies = [
  "acorde-core",
  "acorde-render-svg",
  "anyhow",
+ "flate2",
+ "log",
  "serde",
  "sha2",
  "toml 0.9.12+spec-1.1.0",
