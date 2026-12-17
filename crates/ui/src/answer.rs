@@ -51,13 +51,16 @@ fn choose(
     let grid = egui::Grid::new(("choices", id)).num_columns(columns.into()).min_col_width(cell).max_col_width(cell);
     grid.show(ui, |ui| {
         for (i, choice) in choices.iter().enumerate() {
-            // Once answered, the right one and a wrong choice say so in words, so colour is not needed.
-            let text = match chosen {
-                Some(_) if i == answer => format!("{choice}  (right)"),
-                Some(picked) if picked == i => format!("{choice}  (wrong)"),
-                _ => choice.clone(),
+            // Once answered, the right one and a wrong choice say so in words as well as in colour.
+            let (text, colour) = match chosen {
+                Some(_) if i == answer => (format!("{choice}  (right)"), Some(crate::look::GOOD)),
+                Some(picked) if picked == i => (format!("{choice}  (wrong)"), Some(crate::look::NEARLY)),
+                _ => (choice.clone(), None),
             };
-            let button = Button::new(text).wrap().selected(chosen.is_some() && i == answer);
+            let mut button = Button::new(text).wrap().selected(chosen.is_some() && i == answer);
+            if let Some(colour) = colour {
+                button = button.fill(colour.gamma_multiply(0.3)).stroke(egui::Stroke::new(2.0, colour));
+            }
             if ui.add_sized([cell, TALL], button).clicked() && chosen.is_none() {
                 out = Some(Given::Choice(i));
             }
