@@ -236,11 +236,11 @@ fn deliver(inbox: &Inbox, want: Want, bytes: Result<Vec<u8>, String>) {
 }
 
 /// The address of a file. A lesson's carries its checksum, so an old copy kept along the way is not used for it.
-/// The list of subjects is a file on the `main` branch of `zuujis-learn.github.io`; each subject's files are on the
+/// The list of subjects is a file on the `main` branch of `subjects`; each subject's files are on the
 /// `gh-pages` branch of its own repository.
 fn address(base: &str, want: &Want) -> String {
     match want {
-        Want::Subjects => format!("{base}/zuujis-learn.github.io/raw/subjects.toml?ref=main"),
+        Want::Subjects => format!("{base}/subjects/raw/subjects.toml?ref=main"),
         Want::Index(subject) => format!("{base}/{subject}/raw/index.toml?ref=gh-pages"),
         Want::Lesson { subject, lesson, sha256 } => {
             format!("{base}/{subject}/raw/{lesson}.toml?ref=gh-pages&v={}", sha256.get(..12).unwrap_or_default())

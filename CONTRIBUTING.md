@@ -23,7 +23,7 @@ cargo run --release -p learn-pack -- ../music ../music-packed
 It refuses an incomplete lesson and says which file is at fault. Publishing runs the same check.
 
 A new subject also needs its name added to `subjects.toml` in
-[zuujis-learn.github.io](https://gitea.zuujis.com/zuujis-learn/zuujis-learn.github.io). A new kind of question or picture
+[subjects](https://gitea.zuujis.com/zuujis-learn/subjects). A new kind of question or picture
 needs a new version of the app first: raise `FORMAT` in `crates/core/src/content.rs`, so older apps ask for an update
 instead of showing the lesson wrongly.
 
