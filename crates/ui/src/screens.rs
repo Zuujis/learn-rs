@@ -1,9 +1,14 @@
 //! What is on each page.
 
-use eframe::egui::{self, Align, Button, Key, Layout, Modifiers, RichText, ScrollArea, text::LayoutJob};
-use learn_core::{figures, session::Score};
+use eframe::egui::{self, Align, Button, Frame, Key, Layout, Modifiers, RichText, ScrollArea, text::LayoutJob};
+use learn_core::{
+    content::StepKind,
+    figures, generate,
+    generate::{Ask, Given},
+    session::Score,
+};
 
-use crate::{LearnApp, Page, Tab, picture};
+use crate::{Check, LearnApp, Page, Tab, answer, picture};
 
 /// The widest the column of words gets, so lines stay easy to read.
 const COLUMN: f32 = 560.0;
@@ -30,6 +35,23 @@ fn card(ui: &mut egui::Ui, over: &str, title: &str, under: &str) -> bool {
 
 fn wide(ui: &mut egui::Ui, text: &str) -> bool {
     ui.add(Button::new(text).wrap().min_size(egui::vec2(ui.available_width(), 48.0))).clicked()
+}
+
+/// A shaded box round a worked example, a fact or a check; plain when `shaded` is false.
+fn boxed(ui: &mut egui::Ui, shaded: bool, inside: impl FnOnce(&mut egui::Ui)) {
+    if !shaded {
+        inside(ui);
+        return;
+    }
+    let frame = Frame::new()
+        .fill(ui.visuals().faint_bg_color)
+        .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+        .corner_radius(10)
+        .inner_margin(12);
+    frame.show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        inside(ui);
+    });
 }
 
 fn waiting(ui: &mut egui::Ui, words: &str) {
@@ -75,22 +97,24 @@ impl LearnApp {
         });
     }
 
-    /// Enter moves on once a question is answered, and the number keys choose.
+    /// Enter moves on once a question is answered, and the number keys choose when there are choices.
     fn keys(&mut self, ui: &mut egui::Ui) {
         let Page::Lesson { tab: Tab::Practise, .. } = self.page else { return };
         let Some(session) = &mut self.session else { return };
-        if session.chosen().is_some() {
+        if session.given().is_some() {
             if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
-                session.onward();
-                self.player.stop();
+                self.onward();
             }
             return;
         }
-        let choices = session.question().map_or(0, |q| q.choices.len());
+        let choices = match session.question().map(|q| &q.ask) {
+            Some(Ask::Choose { choices, .. }) => choices.len(),
+            _ => 0,
+        };
         let keys = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6];
         let pressed = keys.iter().take(choices).position(|key| ui.input(|i| i.key_pressed(*key)));
         if let Some(choice) = pressed {
-            session.answer(choice);
+            session.answer(Given::Choice(choice));
         }
     }
 
@@ -169,18 +193,63 @@ impl LearnApp {
     fn learn(&mut self, ui: &mut egui::Ui, subject: usize, lesson: usize, to: &mut Option<Page>) {
         // Not through `self.lesson`, which would borrow the player and the pictures too.
         let Some(shown) = self.library.shelves()[subject].lessons.get(lesson) else { return };
-        for step in &shown.step {
+        for (i, step) in shown.step.iter().enumerate() {
             ui.add_space(8.0);
-            ui.label(RichText::new(&step.title).size(22.0).strong());
-            ui.label(&step.text);
-            // The catalog drew every figure once when it loaded, so this does not fail.
-            let Some(figure) = step.figure.as_deref().and_then(|spec| figures::figure(spec).ok()) else { continue };
-            picture::show(ui, &mut self.pictures, &figure.picture, &figure.label, 440.0);
-            if let Some(sound) = &figure.sound
-                && ui.button("Hear it").clicked()
-            {
-                self.player.play(sound);
-            }
+            let over = match step.kind {
+                StepKind::Explain => None,
+                StepKind::Example => Some("Worked example"),
+                StepKind::Fact => Some("Did you know?"),
+            };
+            boxed(ui, over.is_some(), |ui| {
+                if let Some(over) = over {
+                    ui.label(RichText::new(over).small().strong());
+                }
+                ui.label(RichText::new(&step.title).size(22.0).strong());
+                ui.label(&step.text);
+                // The catalog drew every figure once when it loaded, so this does not fail.
+                if let Some(figure) = step.figure.as_deref().and_then(|spec| figures::figure(spec).ok()) {
+                    picture::show(ui, &mut self.pictures, &figure.picture, &figure.label, 440.0);
+                    if let Some(sound) = &figure.sound
+                        && ui.button("Hear it").clicked()
+                    {
+                        self.player.play(sound);
+                    }
+                }
+            });
+            let Some(written) = &step.check else { continue };
+            let check = self.checks.entry(i).or_insert_with(|| Check {
+                question: generate::one(written, u32::try_from(i).unwrap_or_default() + 1),
+                given: None,
+                draft: answer::Draft::default(),
+            });
+            ui.add_space(6.0);
+            boxed(ui, true, |ui| {
+                ui.label(RichText::new("Try it").small().strong());
+                let question = &check.question;
+                ui.label(RichText::new(&question.prompt).size(20.0));
+                if let Some(shown) = &question.figure {
+                    picture::show(ui, &mut self.pictures, shown, "The picture for this question", QUESTION_PICTURE);
+                }
+                if let Some(sound) = &question.sound
+                    && ui.button("Hear it").clicked()
+                {
+                    self.player.play(sound);
+                }
+                let given = answer::answers(ui, question, check.given.as_ref(), &mut check.draft, ("check", i));
+                if let Some(given) = given
+                    && question.ask.takes(&given)
+                {
+                    check.given = Some(given);
+                    ui.ctx().request_repaint();
+                }
+                if let Some(given) = &check.given {
+                    ui.label(RichText::new(answer::verdict(question, given)).strong());
+                    if !question.ask.is_right(given) && ui.button("Try it again").clicked() {
+                        check.given = None;
+                        check.draft = answer::Draft::default();
+                    }
+                }
+            });
         }
         ui.add_space(8.0);
         if wide(ui, "I am ready to practise") {
@@ -227,38 +296,12 @@ impl LearnApp {
         if let Some(shown) = &question.figure {
             picture::show(ui, &mut self.pictures, shown, "The picture for this question", QUESTION_PICTURE);
         }
-        let chosen = session.chosen();
-        let mut answer = None;
-        // Short answers go four to a row, so the verdict under them stays in view in a small window.
-        let short = question.choices.iter().all(|choice| choice.chars().count() <= 7);
-        let columns: u8 = if short && ui.available_width() >= 440.0 { 4 } else { 2 };
-        let gap = ui.spacing().item_spacing.x;
-        let cell = (ui.available_width() - gap * f32::from(columns - 1)) / f32::from(columns);
-        let grid = egui::Grid::new("choices").num_columns(columns.into()).min_col_width(cell).max_col_width(cell);
-        grid.show(ui, |ui| {
-            for (i, choice) in question.choices.iter().enumerate() {
-                // Once answered, the right one and a wrong choice say so in words, so colour is not needed.
-                let text = match chosen {
-                    Some(_) if i == question.answer => format!("{choice}  (right)"),
-                    Some(picked) if picked == i => format!("{choice}  (wrong)"),
-                    _ => choice.clone(),
-                };
-                let button = Button::new(text).wrap().selected(chosen.is_some() && i == question.answer);
-                if ui.add_sized([cell, 48.0], button).clicked() {
-                    answer = Some(i);
-                }
-                if (i + 1) % usize::from(columns) == 0 {
-                    ui.end_row();
-                }
-            }
-        });
-        let verdict = chosen.map(|picked| {
-            let word = if picked == question.answer { "Yes." } else { "Not quite." };
-            format!("{word} {}", question.why)
-        });
-        if let Some(verdict) = &verdict {
-            ui.label(RichText::new(verdict).strong());
+        let given = session.given();
+        let answer = answer::answers(ui, question, given, &mut self.draft, "practise");
+        if let Some(given) = given {
+            ui.label(RichText::new(answer::verdict(question, given)).strong());
         }
+        let answered = given.is_some();
         let (number, of) = session.place();
         let sound = question.sound.clone();
         let mut onward = false;
@@ -268,19 +311,18 @@ impl LearnApp {
             {
                 self.player.play(sound);
             }
-            if chosen.is_some() && ui.button(if number < of { "Next" } else { "Finish" }).clicked() {
+            if answered && ui.button(if number < of { "Next" } else { "Finish" }).clicked() {
                 onward = true;
             }
             ui.label(format!("{number} of {of}"));
         });
-        if let Some(choice) = answer {
-            session.answer(choice);
+        if let Some(given) = answer {
+            session.answer(given);
             // Drawn again at once, with the verdict.
             ui.ctx().request_repaint();
         }
         if onward {
-            session.onward();
-            self.player.stop();
+            self.onward();
             ui.ctx().request_repaint();
         }
     }

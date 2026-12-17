@@ -1,6 +1,6 @@
 //! Sums, take-aways and times tables. Every answer is computed.
 
-use super::{Kind, Question, ROUND, Random};
+use super::{Ask, Kind, Question, ROUND, Random};
 use crate::{
     content::Level,
     figures::{self, Drawing, Picture},
@@ -19,7 +19,7 @@ fn question(random: &mut Random, prompt: String, right: u16, why: String, figure
     near.sort_unstable();
     let answer = near.iter().position(|n| *n == right).unwrap_or_default();
     let choices = near.into_iter().map(|n| n.to_string()).collect();
-    Question { prompt, figure: figure.map(Picture::Drawing), choices, answer, why, sound: None }
+    Question { prompt, figure: figure.map(Picture::Drawing), ask: Ask::Choose { choices, answer }, why, sound: None }
 }
 
 /// A number from 1 to `top`.

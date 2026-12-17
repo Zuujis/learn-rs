@@ -1,6 +1,6 @@
 //! Goes through the app as a person would, without a window. Nothing is played.
 
-use eframe::egui::{Key, vec2};
+use eframe::egui::{Key, accesskit::Role, vec2};
 use egui_kittest::{Harness, kittest::Queryable};
 use learn_ui::{LearnApp, Source};
 use std::path::{Path, PathBuf};
@@ -52,6 +52,52 @@ fn from_the_first_page_to_an_answer() {
     app.run();
     let of = if yes { 8 } else { 9 };
     app.get_by_label(&format!("2 of {of}"));
+}
+
+/// Clicks the one thing labelled exactly `label`.
+fn tap(app: &mut Harness<'_, LearnApp>, label: &str) {
+    app.get_by_label(label).scroll_to_me();
+    app.run();
+    app.get_by_label(label).click();
+    app.run();
+}
+
+#[test]
+fn a_check_in_a_step_takes_a_typed_answer_and_can_be_tried_again() {
+    let mut app = app();
+    app.state_mut().open("math/adding");
+    app.run();
+    for (typed, verdict) in [("8", "Not quite. The answer is 7."), ("seven", "Yes. From 5")] {
+        app.get_by_role(Role::TextInput).scroll_to_me();
+        app.run();
+        app.get_by_role(Role::TextInput).focus();
+        app.run();
+        app.get_by_role(Role::TextInput).type_text(typed);
+        app.run();
+        tap(&mut app, "Check");
+        app.get_by_label_contains(verdict);
+        if verdict.starts_with("Not") {
+            click(&mut app, "Try it again");
+        }
+    }
+    assert!(app.query_by_label("Try it again").is_none());
+}
+
+#[test]
+fn things_are_put_in_order_by_tapping_them() {
+    let mut app = app();
+    app.state_mut().open("science/planets");
+    app.run();
+    for planet in ["Mercury", "Venus", "Mars"] {
+        tap(&mut app, planet);
+    }
+    tap(&mut app, "Undo");
+    for planet in ["Earth", "Mars"] {
+        tap(&mut app, planet);
+    }
+    tap(&mut app, "Check");
+    app.get_by_label_contains("Yes. Going outward");
+    app.get_by_label("4. Mars");
 }
 
 #[test]

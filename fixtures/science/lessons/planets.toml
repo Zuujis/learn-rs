@@ -13,6 +13,12 @@ title = "Eight planets"
 text = "Eight planets travel round the Sun. Going outward they are Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus and Neptune. The picture shows their order. It is not to scale: the real sizes and distances are very different."
 figure = "planets"
 
+[step.check]
+kind = "order"
+prompt = "Put the four inner planets in order, starting nearest the Sun."
+items = ["Mercury", "Venus", "Earth", "Mars"]
+why = "Going outward from the Sun: Mercury, Venus, Earth, then Mars."
+
 [[step]]
 title = "The four inner planets"
 text = "Mercury, Venus, Earth and Mars are closest to the Sun. They have solid surfaces you could stand on. Earth, our home, is third."
@@ -26,6 +32,7 @@ title = "Biggest and smallest"
 text = "Jupiter is the largest planet. Mercury is the smallest, and it is also the nearest to the Sun."
 
 [[step]]
+kind = "fact"
 title = "What about Pluto?"
 text = "Pluto used to be called the ninth planet. In 2006 astronomers decided it is a dwarf planet."
 
@@ -97,3 +104,16 @@ prompt = "What is Pluto called now?"
 answer = "A dwarf planet"
 wrong = ["A star", "A moon", "A gas giant"]
 why = "In 2006 Pluto was reclassified as a dwarf planet."
+
+[[practice.question]]
+kind = "type"
+prompt = "Which planet is third from the Sun?"
+answer = "Earth"
+accept = ["the Earth"]
+why = "Mercury, Venus, then Earth: our home is third."
+
+[[practice.question]]
+kind = "order"
+prompt = "Put the four outer planets in order, starting nearest the Sun."
+items = ["Jupiter", "Saturn", "Uranus", "Neptune"]
+why = "After Mars come Jupiter, Saturn, Uranus and Neptune."

@@ -16,6 +16,11 @@ fn words(lesson: &Lesson) -> anyhow::Result<Vec<String>> {
     let mut words = vec![lesson.title.clone(), lesson.summary.clone(), lesson.stage.clone()];
     words.extend(lesson.source.iter().map(|s| s.title.clone()));
     words.extend(lesson.step.iter().flat_map(|s| [s.title.clone(), s.text.clone()]));
+    for check in lesson.step.iter().filter_map(|s| s.check.as_ref()) {
+        let question = learn_core::generate::one(check, 1);
+        words.extend([question.prompt.clone(), question.why.clone()]);
+        words.extend(question.ask.words());
+    }
     for level in 0..lesson.practice.level.len().max(1) {
         words.extend(lesson.practice.level.get(level).map(|l| l.name.clone()));
         for seed in 0..50 {
@@ -23,8 +28,8 @@ fn words(lesson: &Lesson) -> anyhow::Result<Vec<String>> {
             ensure!(session.question().is_some(), "the practice asks nothing");
             while let Some(question) = session.question() {
                 words.extend([question.prompt.clone(), question.why.clone()]);
-                words.extend(question.choices.clone());
-                let right = question.answer;
+                words.extend(question.ask.words());
+                let right = question.ask.right();
                 session.answer(right);
                 session.onward();
             }

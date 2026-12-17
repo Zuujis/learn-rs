@@ -2,6 +2,7 @@
 //! thing before asking about it, and rounds of practice. Each subject is downloaded with all its lessons. Nothing needs an
 //! account and nothing about the learner is sent: scores stay on the device.
 
+mod answer;
 mod library;
 mod picture;
 mod screens;
@@ -12,6 +13,7 @@ use std::collections::BTreeMap;
 use eframe::egui::{self, Color32, FontFamily::Proportional, FontId, TextStyle, Theme};
 use learn_core::{
     content::Lesson,
+    generate::{Given, Question},
     session::{Score, Session},
 };
 pub use library::Source;
@@ -40,6 +42,10 @@ pub struct LearnApp {
     wanted: Option<String>,
     /// The round being practised, and whether its score has been kept.
     session: Option<Session>,
+    /// What has been typed or tapped for the question being practised.
+    draft: answer::Draft,
+    /// The checks inside the steps of the lesson shown, by step, once one is looked at.
+    checks: BTreeMap<usize, Check>,
     kept: bool,
     level: usize,
     /// The best round of each lesson, by `subject/lesson`.
@@ -48,6 +54,13 @@ pub struct LearnApp {
     pictures: picture::Pictures,
     /// Set when the page changes, so the new one starts at its top.
     to_top: bool,
+}
+
+/// A question inside a step, and how it was answered.
+struct Check {
+    question: Question,
+    given: Option<Given>,
+    draft: answer::Draft,
 }
 
 fn seed() -> u32 {
@@ -123,6 +136,8 @@ impl LearnApp {
             page: Page::Home,
             wanted: None,
             session: None,
+            draft: answer::Draft::default(),
+            checks: BTreeMap::new(),
             kept: false,
             level: 0,
             best,
@@ -157,6 +172,7 @@ impl LearnApp {
         );
         if !same_lesson {
             self.session = None;
+            self.checks.clear();
             self.level = 0;
         }
         self.player.stop();
@@ -164,10 +180,20 @@ impl LearnApp {
         self.to_top = true;
     }
 
+    /// Moves on from an answered question.
+    fn onward(&mut self) {
+        if let Some(session) = &mut self.session {
+            session.onward();
+        }
+        self.draft = answer::Draft::default();
+        self.player.stop();
+    }
+
     fn start_round(&mut self) {
         let Page::Lesson { subject, lesson, .. } = self.page else { return };
         let Some(shown) = self.lesson(subject, lesson) else { return };
         self.session = Some(Session::new(&shown.practice, self.level, seed()));
+        self.draft = answer::Draft::default();
         self.kept = false;
         self.to_top = true;
     }

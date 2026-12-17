@@ -1,6 +1,6 @@
 //! Note names on the treble staff, note lengths, and counting a bar of 4/4. Lengths are counted in eighth notes.
 
-use super::{Question, ROUND, Random, Sound, Tone};
+use super::{Ask, Question, ROUND, Random, Sound, Tone};
 use crate::{content::Level, figures::Picture, staff};
 
 pub(super) const LOWEST: i8 = staff::LOWEST;
@@ -19,8 +19,10 @@ pub(super) fn treble(level: &Level, random: &mut Random) -> Vec<Question> {
             Question {
                 prompt: "Which note is this?".to_owned(),
                 figure: Some(Picture::Staff(staff::one_note(pitch))),
-                choices: staff::LETTERS.iter().map(|l| (*l).to_owned()).collect(),
-                answer: staff::LETTERS.iter().position(|l| *l == letter).unwrap_or_default(),
+                ask: Ask::Choose {
+                    choices: staff::LETTERS.iter().map(|l| (*l).to_owned()).collect(),
+                    answer: staff::LETTERS.iter().position(|l| *l == letter).unwrap_or_default(),
+                },
                 why: format!("It is {letter}: {}.", staff::place(pitch)),
                 sound: Some(Sound {
                     bpm: BPM,
@@ -68,8 +70,10 @@ pub(super) fn values(level: &Level, random: &mut Random) -> Vec<Question> {
         .map(|(len, rest)| Question {
             prompt: "In 4/4, how many beats does this last?".to_owned(),
             figure: Some(Picture::Staff(staff::value(len, rest))),
-            choices: ["½", "1", "2", "4"].map(str::to_owned).to_vec(),
-            answer: LENS.iter().position(|l| *l == len).unwrap_or_default(),
+            ask: Ask::Choose {
+                choices: ["½", "1", "2", "4"].map(str::to_owned).to_vec(),
+                answer: LENS.iter().position(|l| *l == len).unwrap_or_default(),
+            },
             why: format!("It is the {}: {}.", value_name(len, rest), beats(len)),
             sound: Some(value_sound(len, rest)),
         })
@@ -131,8 +135,7 @@ pub(super) fn bars(level: &Level, random: &mut Random) -> Vec<Question> {
             Question {
                 prompt: format!("On which count does the coloured {name} start?"),
                 figure: Some(Picture::Staff(staff::colour_note(&staff::bar(&events), mark))),
-                choices: COUNTS.map(str::to_owned).to_vec(),
-                answer: usize::from(at),
+                ask: Ask::Choose { choices: COUNTS.map(str::to_owned).to_vec(), answer: usize::from(at) },
                 why: format!(
                     "Add up what comes before it: {} {}. So it starts on {}.",
                     f32::from(at) / 2.0,

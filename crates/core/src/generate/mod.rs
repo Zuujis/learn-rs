@@ -1,5 +1,5 @@
 //! Makes a round of questions. One screen plays every subject, so a question is always the same shape: words,
-//! maybe a picture and a sound, some choices and the right one.
+//! maybe a picture and a sound, and a way to answer: choose one, type it, or put things in order.
 
 mod math;
 mod music;
@@ -10,8 +10,8 @@ use anyhow::ensure;
 use serde::Deserialize;
 
 use crate::{
-    content::{Level, Practice},
-    figures::Picture,
+    content::{Answering, Level, Practice, Written},
+    figures::{self, Picture},
 };
 
 /// Questions in a round.
@@ -56,11 +56,111 @@ pub struct Sound {
 pub struct Question {
     pub prompt: String,
     pub figure: Option<Picture>,
-    pub choices: Vec<String>,
-    /// Which choice is right.
-    pub answer: usize,
+    pub ask: Ask,
     pub why: String,
     pub sound: Option<Sound>,
+}
+
+/// How a question is answered.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ask {
+    /// One of `choices`; `answer` is the right one.
+    Choose { choices: Vec<String>, answer: usize },
+    /// Typed in. `accept` holds other ways of writing it that are right too.
+    Type { answer: String, accept: Vec<String> },
+    /// `items`, shown in this order, to be put in the order `right`.
+    Order { items: Vec<String>, right: Vec<String> },
+}
+
+/// What the learner answered.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Given {
+    Choice(usize),
+    Text(String),
+    /// The places in `items`, in the order they were picked.
+    Order(Vec<usize>),
+}
+
+/// Letters in one case, single spaces, no full stop at the end; numbers without the commas that group thousands.
+fn plain(text: &str) -> String {
+    let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
+    let mut joined = words.join(" ");
+    while joined.ends_with('.') && !joined.ends_with("..") {
+        joined.pop();
+    }
+    let number: String = joined.chars().filter(|c| *c != ',' && *c != ' ').collect();
+    if number_of(&number).is_some() { number } else { joined }
+}
+
+/// Only digits, a point and a sign: `f64` alone would also read words such as "infinity".
+fn number_of(text: &str) -> Option<f64> {
+    let digits = text.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+'));
+    if digits { text.parse().ok() } else { None }
+}
+
+/// The same answer, written either way: `0.5` is `.5`, `Paris` is `paris`.
+pub fn same(a: &str, b: &str) -> bool {
+    let (a, b) = (plain(a), plain(b));
+    match (number_of(&a), number_of(&b)) {
+        (Some(x), Some(y)) => (x - y).abs() < 1e-9,
+        _ => a == b,
+    }
+}
+
+impl Ask {
+    /// Whether `given` is an answer to this question at all, rather than a slip.
+    pub fn takes(&self, given: &Given) -> bool {
+        match (self, given) {
+            (Self::Choose { choices, .. }, Given::Choice(i)) => *i < choices.len(),
+            (Self::Type { .. }, Given::Text(text)) => !text.trim().is_empty() && text.len() <= 200,
+            (Self::Order { items, .. }, Given::Order(picked)) => {
+                let mut sorted = picked.clone();
+                sorted.sort_unstable();
+                sorted == (0..items.len()).collect::<Vec<_>>()
+            }
+            _ => false,
+        }
+    }
+
+    pub fn is_right(&self, given: &Given) -> bool {
+        match (self, given) {
+            (Self::Choose { answer, .. }, Given::Choice(i)) => i == answer,
+            (Self::Type { answer, accept }, Given::Text(text)) => {
+                std::iter::once(answer).chain(accept).any(|right| same(right, text))
+            }
+            (Self::Order { items, right }, Given::Order(picked)) => {
+                picked.len() == right.len() && picked.iter().zip(right).all(|(i, r)| items.get(*i) == Some(r))
+            }
+            _ => false,
+        }
+    }
+
+    /// The right answer, as the learner would give it.
+    pub fn right(&self) -> Given {
+        match self {
+            Self::Choose { answer, .. } => Given::Choice(*answer),
+            Self::Type { answer, .. } => Given::Text(answer.clone()),
+            Self::Order { items, right } => {
+                let mut used = vec![false; items.len()];
+                let mut picked = Vec::new();
+                for want in right {
+                    let at = (0..items.len()).find(|i| !used[*i] && items[*i] == *want).unwrap_or_default();
+                    used[at] = true;
+                    picked.push(at);
+                }
+                Given::Order(picked)
+            }
+        }
+    }
+
+    /// Every word it can show.
+    pub fn words(&self) -> Vec<String> {
+        match self {
+            Self::Choose { choices, .. } => choices.clone(),
+            Self::Type { answer, .. } => vec![answer.clone()],
+            Self::Order { items, .. } => items.clone(),
+        }
+    }
 }
 
 /// A small repeatable random source (xorshift): the same seed gives the same round.
@@ -106,15 +206,7 @@ pub fn check(practice: &Practice) -> anyhow::Result<()> {
     if practice.generator == Kind::Written {
         ensure!((4..=200).contains(&practice.question.len()), "write 4 to 200 questions");
         for q in &practice.question {
-            ensure!(
-                (1..=5).contains(&q.wrong.len()) && !q.why.is_empty(),
-                "{}: needs 1 to 5 wrong choices and a reason",
-                q.prompt
-            );
-            let mut all: Vec<&str> = q.wrong.iter().map(String::as_str).chain([q.answer.as_str()]).collect();
-            all.sort_unstable();
-            all.dedup();
-            ensure!(all.len() == q.wrong.len() + 1, "{}: two choices are the same", q.prompt);
+            check_written(q)?;
         }
         return Ok(());
     }
@@ -122,6 +214,38 @@ pub fn check(practice: &Practice) -> anyhow::Result<()> {
     ensure!(!practice.level.is_empty(), "no [[practice.level]]");
     for level in &practice.level {
         check_level(practice.generator, level)?;
+    }
+    Ok(())
+}
+
+/// Refuses a written question that could be shown wrongly or marked wrongly.
+pub fn check_written(q: &Written) -> anyhow::Result<()> {
+    let name = &q.prompt;
+    ensure!(!q.prompt.is_empty() && !q.why.is_empty(), "{name}: needs a prompt and a reason");
+    if let Some(spec) = &q.figure {
+        figures::figure(spec).map_err(|e| anyhow::anyhow!("{name}: figure {spec:?}: {e}"))?;
+    }
+    match q.kind {
+        Answering::Choice => {
+            ensure!(!q.answer.is_empty(), "{name}: no answer");
+            ensure!((1..=5).contains(&q.wrong.len()), "{name}: needs 1 to 5 wrong choices");
+            ensure!(q.accept.is_empty() && q.items.is_empty(), "{name}: accept and items are for other kinds");
+            let mut all: Vec<&str> = q.wrong.iter().map(String::as_str).chain([q.answer.as_str()]).collect();
+            all.sort_unstable();
+            all.dedup();
+            ensure!(all.len() == q.wrong.len() + 1, "{name}: two choices are the same");
+        }
+        Answering::Type => {
+            ensure!((1..=40).contains(&q.answer.chars().count()), "{name}: an answer of 1 to 40 letters");
+            ensure!(q.wrong.is_empty() && q.items.is_empty(), "{name}: wrong and items are for other kinds");
+            ensure!(q.accept.len() <= 10 && q.accept.iter().all(|a| !a.trim().is_empty()), "{name}: accept");
+        }
+        Answering::Order => {
+            ensure!((2..=8).contains(&q.items.len()), "{name}: 2 to 8 items, in the right order");
+            ensure!(q.answer.is_empty() && q.wrong.is_empty() && q.accept.is_empty(), "{name}: only items");
+            ensure!(q.items.iter().all(|i| !i.is_empty()), "{name}: an empty item");
+            ensure!(q.items.iter().any(|i| *i != q.items[0]), "{name}: the items are all the same");
+        }
     }
     Ok(())
 }
@@ -165,15 +289,66 @@ fn written(practice: &Practice, random: &mut Random) -> Vec<Question> {
     let mut order: Vec<usize> = (0..practice.question.len()).collect();
     random.shuffle(&mut order);
     order.truncate(ROUND);
-    order
-        .into_iter()
-        .map(|i| {
-            let q = &practice.question[i];
+    order.into_iter().map(|i| ask(&practice.question[i], random)).collect()
+}
+
+/// A written question, its choices or items shuffled.
+fn ask(q: &Written, random: &mut Random) -> Question {
+    let ask = match q.kind {
+        Answering::Choice => {
             let mut choices: Vec<String> = q.wrong.clone();
             choices.push(q.answer.clone());
             random.shuffle(&mut choices);
             let answer = choices.iter().position(|c| *c == q.answer).unwrap_or_default();
-            Question { prompt: q.prompt.clone(), figure: None, choices, answer, why: q.why.clone(), sound: None }
-        })
-        .collect()
+            Ask::Choose { choices, answer }
+        }
+        Answering::Type => Ask::Type { answer: q.answer.clone(), accept: q.accept.clone() },
+        Answering::Order => {
+            let mut items = q.items.clone();
+            random.shuffle(&mut items);
+            // Never shown already in order.
+            while items == q.items {
+                items.rotate_left(1);
+            }
+            Ask::Order { items, right: q.items.clone() }
+        }
+    };
+    // The lesson was checked when it was read, so its figure draws.
+    let figure = q.figure.as_deref().and_then(|spec| figures::figure(spec).ok());
+    let (figure, sound) = figure.map_or((None, None), |f| (Some(f.picture), f.sound));
+    Question { prompt: q.prompt.clone(), figure, ask, why: q.why.clone(), sound }
+}
+
+/// A written question asked on its own, such as a check inside a step. The same seed gives the same order.
+pub fn one(q: &Written, seed: u32) -> Question {
+    ask(q, &mut Random::new(seed))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typed_answers_are_read_kindly() {
+        for (a, b) in [("Paris", " paris. "), ("0.5", ".5"), ("1,000", "1000"), ("New  York", "new york")] {
+            assert!(same(a, b), "{a} {b}");
+        }
+        for (a, b) in [("12", "21"), ("cat", "cats"), ("1.5", "15"), ("infinity", "inf")] {
+            assert!(!same(a, b), "{a} {b}");
+        }
+    }
+
+    #[test]
+    fn an_order_is_right_only_in_its_order_even_with_repeats() {
+        let ask = Ask::Order {
+            items: vec!["b".into(), "a".into(), "b".into()],
+            right: vec!["a".into(), "b".into(), "b".into()],
+        };
+        let right = ask.right();
+        assert!(ask.takes(&right) && ask.is_right(&right));
+        assert!(ask.is_right(&Given::Order(vec![1, 2, 0])));
+        assert!(!ask.is_right(&Given::Order(vec![0, 1, 2])));
+        assert!(!ask.takes(&Given::Order(vec![0, 0, 1])));
+        assert!(!ask.takes(&Given::Text("a".into())));
+    }
 }

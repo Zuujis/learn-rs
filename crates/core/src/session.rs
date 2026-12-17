@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     content::Practice,
-    generate::{self, Question},
+    generate::{self, Given, Question},
 };
 
 /// How many were right at the first try.
@@ -25,7 +25,7 @@ pub struct Session {
     /// Questions in the round before any came back.
     asked: usize,
     at: usize,
-    chosen: Option<usize>,
+    given: Option<Given>,
     right: usize,
 }
 
@@ -33,7 +33,7 @@ impl Session {
     pub fn new(practice: &Practice, level: usize, seed: u32) -> Self {
         let questions = generate::round(practice, level, seed);
         let asked = questions.len();
-        Self { questions, asked, at: 0, chosen: None, right: 0 }
+        Self { questions, asked, at: 0, given: None, right: 0 }
     }
 
     /// The question to show; `None` once the round is done.
@@ -41,9 +41,9 @@ impl Session {
         self.questions.get(self.at)
     }
 
-    /// What was chosen for the question shown.
-    pub fn chosen(&self) -> Option<usize> {
-        self.chosen
+    /// The answer given to the question shown.
+    pub fn given(&self) -> Option<&Given> {
+        self.given.as_ref()
     }
 
     /// The number of the question shown, from 1, and how many there are now.
@@ -52,14 +52,15 @@ impl Session {
     }
 
     /// Takes the first answer to the question shown; later ones change nothing.
-    pub fn answer(&mut self, choice: usize) {
+    pub fn answer(&mut self, given: Given) {
         let Some(question) = self.questions.get(self.at) else { return };
-        if self.chosen.is_some() || choice >= question.choices.len() {
+        if self.given.is_some() || !question.ask.takes(&given) {
             return;
         }
-        self.chosen = Some(choice);
+        let right = question.ask.is_right(&given);
+        self.given = Some(given);
         if self.at < self.asked {
-            if choice == question.answer {
+            if right {
                 self.right += 1;
             } else {
                 let again = question.clone();
@@ -70,7 +71,7 @@ impl Session {
 
     /// Moves to the next question once this one is answered.
     pub fn onward(&mut self) {
-        if self.chosen.take().is_some() {
+        if self.given.take().is_some() {
             self.at += 1;
         }
     }
@@ -92,22 +93,25 @@ mod tests {
         Session::new(&lesson.practice, 0, 7)
     }
 
+    fn wrong(question: &Question) -> Given {
+        let generate::Ask::Choose { choices, answer } = &question.ask else { panic!("not a choice") };
+        Given::Choice((answer + 1) % choices.len())
+    }
+
     #[test]
     fn a_missed_question_comes_back_once_and_does_not_score() {
         let mut session = adding();
         let first = session.question().expect("a question").clone();
-        let wrong = (first.answer + 1) % first.choices.len();
-        session.answer(wrong);
-        session.answer(first.answer);
-        assert_eq!(session.chosen(), Some(wrong));
+        session.answer(wrong(&first));
+        session.answer(first.ask.right());
+        assert_eq!(session.given(), Some(&wrong(&first)));
         session.onward();
         let mut last = String::new();
         while let Some(question) = session.question() {
             last = question.prompt.clone();
             // Wrong again when it comes back: it is not asked a third time.
-            let choice =
-                if session.place().0 == 9 { (question.answer + 1) % question.choices.len() } else { question.answer };
-            session.answer(choice);
+            let given = if session.place().0 == 9 { wrong(question) } else { question.ask.right() };
+            session.answer(given);
             session.onward();
         }
         assert_eq!(last, first.prompt);

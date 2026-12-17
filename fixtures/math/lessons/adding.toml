@@ -15,9 +15,28 @@ text = "4 + 3 also makes 7. You can start with the bigger number and count on: 4
 figure = "sum:4+3"
 
 [[step]]
+title = "Count on along a line"
+text = "A number line helps too. To add 6 + 3, start at 6 and make 3 jumps: 7, 8, 9. You land on 9, so 6 + 3 = 9."
+figure = "numberline:0..10@9"
+
+[step.check]
+kind = "type"
+prompt = "Start at 5 and jump on 2. What is 5 + 2?"
+answer = "7"
+accept = ["seven"]
+why = "From 5, jump to 6, then 7. So 5 + 2 = 7."
+
+[[step]]
+kind = "example"
 title = "Make a ten"
 text = "To add 8 + 5, take 2 from the 5 to fill up the 8 to 10. Then 3 are left: 10 + 3 = 13."
 figure = "sum:8+5"
+
+[step.check]
+prompt = "To add 9 + 4, how many do you take from the 4 to make the 9 up to 10?"
+answer = "1"
+wrong = ["2", "3", "4"]
+why = "9 and 1 make 10. Then 3 are left, so 9 + 4 = 13."
 
 [practice]
 generator = "add"

@@ -6,7 +6,7 @@ use std::{
 };
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, FontId, Rect, Role, Sense, Shape as Paint, Stroke, TextureHandle,
+    self, Align2, Color32, CornerRadius, FontId, Rect, Role, Sense, Shape as Paint, Stroke, StrokeKind, TextureHandle,
     TextureOptions, WidgetInfo, pos2, vec2,
 };
 use learn_core::figures::{Colour, Drawing, Picture, Shape};
@@ -60,9 +60,17 @@ fn draw(ui: &mut egui::Ui, drawing: &Drawing, label: &str, tallest: f32) {
                 let stroke = Stroke::new(width * k, colour(*c));
                 painter.line_segment([place(from.0, from.1), place(to.0, to.1)], stroke);
             }
-            Shape::Text { x, y, text } => {
+            Shape::Rect { x, y, width, height, fill, colour: c, line } => {
+                let rect = Rect::from_min_size(place(*x, *y), vec2(*width, *height) * k);
+                if let Some(fill) = fill {
+                    painter.rect_filled(rect, CornerRadius::ZERO, colour(*fill));
+                }
+                painter.rect_stroke(rect, CornerRadius::ZERO, Stroke::new(line * k, colour(*c)), StrokeKind::Middle);
+            }
+            Shape::Text { x, y, text, centred } => {
                 let font = FontId::proportional(17.0 * k);
-                painter.text(place(*x, *y), Align2::LEFT_CENTER, text, font, Color32::from_rgb(0x11, 0x11, 0x11));
+                let align = if *centred { Align2::CENTER_CENTER } else { Align2::LEFT_CENTER };
+                painter.text(place(*x, *y), align, text, font, Color32::from_rgb(0x11, 0x11, 0x11));
             }
         }
     }

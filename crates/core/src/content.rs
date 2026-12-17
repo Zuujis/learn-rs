@@ -11,9 +11,10 @@ use sha2::{Digest, Sha256};
 
 use crate::{figures, generate};
 
-/// The newest kind of lesson this program can open. It goes up when a lesson needs something older programs lack;
+/// The newest kind of lesson this program can open (2 added worked examples, facts, checks inside steps, typed and
+/// ordering questions, and the clock, fraction and number line figures). It goes up when a lesson needs something older programs lack;
 /// an older program cannot read such a lesson and leaves it out.
-pub const FORMAT: u16 = 1;
+pub const FORMAT: u16 = 2;
 /// The largest file that will be read.
 pub const MAX_BYTES: usize = 128 * 1024;
 const MAX_SUBJECTS: usize = 64;
@@ -84,10 +85,26 @@ pub struct Source {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
+    #[serde(default)]
+    pub kind: StepKind,
     pub title: String,
     pub text: String,
     /// See [`figures::figure`].
     pub figure: Option<String>,
+    /// A question to try straight away, on the same page. It is not scored.
+    pub check: Option<Written>,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum StepKind {
+    /// Teaching.
+    #[default]
+    Explain,
+    /// A worked example, done one move at a time.
+    Example,
+    /// Something interesting that goes with it.
+    Fact,
 }
 
 #[derive(Deserialize)]
@@ -118,13 +135,40 @@ pub struct Level {
     pub more: bool,
 }
 
+/// A question written in the lesson file.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Written {
+    #[serde(default)]
+    pub kind: Answering,
     pub prompt: String,
+    /// The right answer, chosen or typed.
+    #[serde(default)]
     pub answer: String,
+    /// Wrong choices, for `kind = "choice"`.
+    #[serde(default)]
     pub wrong: Vec<String>,
+    /// Other ways of typing the answer that are right too, for `kind = "type"`.
+    #[serde(default)]
+    pub accept: Vec<String>,
+    /// Things in their right order, shown shuffled, for `kind = "order"`.
+    #[serde(default)]
+    pub items: Vec<String>,
+    /// See [`figures::figure`].
+    pub figure: Option<String>,
     pub why: String,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq, Debug)]
+#[serde(rename_all = "kebab-case")]
+pub enum Answering {
+    /// Choose the answer from it and the wrong ones.
+    #[default]
+    Choice,
+    /// Type the answer.
+    Type,
+    /// Put the items in order.
+    Order,
 }
 
 /// An id is a file and address name, so nothing that could leave its folder.
@@ -178,6 +222,9 @@ fn check(lesson: &Lesson) -> anyhow::Result<()> {
     for step in &lesson.step {
         if let Some(spec) = &step.figure {
             figures::figure(spec).with_context(|| format!("figure {spec:?}"))?;
+        }
+        if let Some(check) = &step.check {
+            generate::check_written(check).with_context(|| format!("the check in {:?}", step.title))?;
         }
     }
     let practice = &lesson.practice;
