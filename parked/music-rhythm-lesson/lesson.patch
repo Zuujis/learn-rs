@@ -1,0 +1,401 @@
+diff --git a/docs/teaching/fundamentals.md b/docs/teaching/fundamentals.md
+index 32c6197..afd765e 100644
+--- a/docs/teaching/fundamentals.md
++++ b/docs/teaching/fundamentals.md
+@@ -12,7 +12,7 @@ A staff has five lines and four spaces. A clef tells you which pitches belong on
+ 
+ ## 2. Count notes and rests in 4/4
+ 
+-In 4/4, the upper 4 gives four beats per measure. The lower 4 gives the quarter note one beat. In this meter, a half note lasts two beats and an eighth note lasts half a beat. A quarter rest occupies one beat of silence in the part you are reading. One way to count two eighth notes on the first beat is “one and.” [Open Music Theory, Notating Rhythm](https://viva.pressbooks.pub/openmusictheory/chapter/notating-rhythm/) · [Open Music Theory, Simple Meter and Time Signatures](https://viva.pressbooks.pub/openmusictheory/chapter/simple-meter-and-time-signatures/)
++In 4/4, the upper 4 gives four beats per measure. The lower 4 gives the quarter note one beat. In this meter, a half note lasts two beats and an eighth note lasts half a beat. Each note value has a rest of the same length: in 4/4 a whole rest lasts four beats, a half rest two, a quarter rest one and an eighth rest half a beat. A whole rest hangs down from a line, and a half rest sits on top of a line. Count the four beats “1, 2, 3, 4” and the halves between them “and”, so two eighth notes on the first beat are “1 and”. Beat 1 is the downbeat and is usually felt as the strongest. [Open Music Theory, Notating Rhythm](https://viva.pressbooks.pub/openmusictheory/chapter/notating-rhythm/) · [Open Music Theory, Simple Meter and Time Signatures](https://viva.pressbooks.pub/openmusictheory/chapter/simple-meter-and-time-signatures/)
+ 
+ **Try it.** Tap four evenly spaced beats. Clap twice during beat 1, stay silent on beat 2, and hum one note through beats 3 and 4. Choose a written duration for each sound and silence.
+ 
+@@ -36,4 +36,4 @@ The steps in an ascending major scale are whole, whole, half, whole, whole, whol
+ 
+ ## Review notes
+ 
+-Sources were checked on 2026-12-13. The explanations and exercises were written for Zuujis Music. The linked sources provide reference explanations and illustrations. For additions, verify the rule and worked answer against the cited chapter, and specify the clef, meter, or pitch system whenever it affects the answer.
++Sources were checked on 2026-12-13; the rhythm lesson's rest lengths, rest positions and counting were checked again on 2026-12-14. The explanations and exercises were written for Zuujis Music. The linked sources provide reference explanations and illustrations. For additions, verify the rule and worked answer against the cited chapter, and specify the clef, meter, or pitch system whenever it affects the answer.
+diff --git a/editor/src/engrave.rs b/editor/src/engrave.rs
+index 096e8c5..70cd310 100644
+--- a/editor/src/engrave.rs
++++ b/editor/src/engrave.rs
+@@ -78,7 +78,8 @@ pub(crate) fn render(score: &Score, width: f32, per_system: usize) -> Result<Str
+         width: width.clamp(420.0, 1200.0),
+         measures_per_system: per_system,
+         // The renderer's default is twice this, which piles notes and words on each other at these widths.
+-        staff_size: 10.0,
++        // Keep the five staff lines readable after a 420px drawing is fitted into a phone-sized paper.
++        staff_size: 13.0,
+         interactive: true,
+     };
+     render_svg(score, &options).map_err(|error| error.to_string())
+diff --git a/editor/src/lib.rs b/editor/src/lib.rs
+index 9922068..e231742 100644
+--- a/editor/src/lib.rs
++++ b/editor/src/lib.rs
+@@ -6,6 +6,7 @@
+ pub mod engrave;
+ pub mod lesson;
+ pub mod model;
++pub mod rhythm;
+ 
+ use wasm_bindgen::prelude::*;
+ 
+@@ -21,6 +22,28 @@ pub fn lesson_svg(pitch: i8) -> Result<String, JsError> {
+     lesson::svg(pitch).map_err(|error| JsError::new(&error))
+ }
+ 
++#[wasm_bindgen]
++pub fn rhythm_values() -> String {
++    serde_json::to_string(&rhythm::values()).unwrap_or_default()
++}
++
++#[wasm_bindgen]
++pub fn rhythm_round(level: u8, seed: u32) -> String {
++    serde_json::to_string(&rhythm::round(level, seed)).unwrap_or_default()
++}
++
++#[wasm_bindgen]
++pub fn rhythm_bar(seed: u32) -> String {
++    let question = rhythm::bar(seed);
++    let svg = rhythm::bar_svg(&question).unwrap_or_default();
++    serde_json::json!({ "question": question, "svg": svg }).to_string()
++}
++
++#[wasm_bindgen]
++pub fn rhythm_svg(len: u8, rest: bool) -> Result<String, JsError> {
++    rhythm::svg(len, rest).map_err(|error| JsError::new(&error))
++}
++
+ #[wasm_bindgen]
+ pub struct Editor {
+     melody: model::Melody,
+diff --git a/src/page.html b/src/page.html
+index 9c9925f..4c59c1d 100644
+--- a/src/page.html
++++ b/src/page.html
+@@ -27,6 +27,7 @@
+ <main>
+   <nav class="modes" aria-label="What to do">
+     <button type="button" data-mode="learn" aria-pressed="true">Learn notes</button>
++    <button type="button" data-mode="rhythm" aria-pressed="false">Count in 4/4</button>
+     <button type="button" data-mode="melody" aria-pressed="false">Try a melody</button>
+   </nav>
+ 
+@@ -63,6 +64,30 @@
+     <p class="hint">Keys: A to G answer, Enter moves on.</p>
+   </section>
+ 
++  <section id="rhythm" aria-labelledby="rhythm-title" hidden>
++    <h1 id="rhythm-title">Count in 4/4</h1>
++    <p class="rule"><strong>Beat</strong> means one steady count. A <strong>rest</strong> means silence. In 4/4, each bar has four beats, and a quarter note gets one beat.</p>
++    <div class="rhythm-tabs row" role="group" aria-label="Rhythm practice">
++      <button type="button" data-rhythm-view="meet" aria-pressed="true">Meet the notes</button>
++      <button type="button" data-rhythm-view="notes" aria-pressed="false">Notes</button>
++      <button type="button" data-rhythm-view="rests" aria-pressed="false">Notes and rests</button>
++      <button type="button" data-rhythm-view="bar" aria-pressed="false">Count a bar</button>
++    </div>
++    <div id="rhythm-meet">
++      <p class="intro">These notes and rests show how long a sound or silence lasts.</p>
++      <div id="rhythm-cards" class="rhythm-cards"></div>
++    </div>
++    <div id="rhythm-practice" hidden>
++      <div class="paper"><div id="rhythm-question" role="img" aria-label="Loading"><p class="loading">Loading the rhythm lesson…</p></div></div>
++      <div id="rhythm-counts" class="counts" aria-live="polite"><span>1</span><span>2</span><span>3</span><span>4</span></div>
++      <p id="rhythm-prompt"></p>
++      <div id="rhythm-answers" class="answers rhythm-answers" role="group" aria-label="Rhythm answers"></div>
++      <p id="rhythm-verdict" role="status"></p>
++      <div class="row"><button type="button" id="rhythm-hear" disabled>Hear it</button><button type="button" id="rhythm-next" class="primary" hidden>Next</button><span id="rhythm-tally"></span></div>
++    </div>
++    <p class="hint">Keys: 1, 2, 3 or 4 answer a note; in a bar, use 1–8 for 1 and 2 and 3 and 4 and. Enter moves on.</p>
++  </section>
++
+   <section id="melody" aria-labelledby="melody-title" hidden>
+   <h1 id="melody-title">Morning melody</h1>
+   <p class="intro">Pick a note, change it, and press Play. Your changes stay in this tab.</p>
+diff --git a/web/app.js b/web/app.js
+index 2c2cbeb..5bc12e3 100644
+--- a/web/app.js
++++ b/web/app.js
+@@ -211,6 +211,19 @@ function tone(to, midi, at, seconds) {
+   return oscillator;
+ }
+ 
++function clickTone(to, at, accented) {
++  const oscillator = context.createOscillator();
++  const envelope = context.createGain();
++  oscillator.type = 'square';
++  oscillator.frequency.value = accented ? 1100 : 760;
++  envelope.gain.setValueAtTime(0.14, at);
++  envelope.gain.exponentialRampToValueAtTime(0.001, at + 0.06);
++  oscillator.connect(envelope).connect(to);
++  oscillator.start(at);
++  oscillator.stop(at + 0.07);
++  return oscillator;
++}
++
+ // Schedules `items` on the audio clock. Whatever was sounding stops first.
+ async function play(kind, items) {
+   stop();
+@@ -231,6 +244,10 @@ async function play(kind, items) {
+   const scheduled = items.map((i) => ({ ...i, start: i.start - first }));
+   const total = scheduled.at(-1).start + scheduled.at(-1).seconds;
+   const nodes = scheduled.filter((i) => i.midi !== null).map((i) => tone(master, i.midi, startAt + i.start, i.seconds));
++  const beatSeconds = 30 / 96 * 2;
++  if (kind.startsWith('rhythm')) {
++    for (let at = 0; at < total; at += beatSeconds) nodes.push(clickTone(master, startAt + at, at === 0));
++  }
+   // A silent source that ends with the last beat, rest or note.
+   const clock = context.createConstantSource();
+   clock.offset.value = 0;
+@@ -238,7 +255,7 @@ async function play(kind, items) {
+   clock.start(startAt);
+   clock.stop(startAt + total);
+   nodes.push(clock);
+-  const current = { kind, items: scheduled, master, nodes, startAt, frame: 0, paused: false };
++  const current = { kind, items: scheduled, master, nodes, startAt, frame: 0, paused: false, rhythm: kind.startsWith('rhythm'), beatSeconds, counts: kind === 'rhythm-bar' ? 8 : 4 };
+   clock.addEventListener('ended', () => { if (playing === current) stop(); });
+   playing = current;
+   if (kind === 'song') announced = true;
+@@ -255,6 +272,10 @@ function follow() {
+     if (Number(g.dataset.id) !== now?.id) g.classList.remove('sounding');
+   }
+   if (now) group(now)?.classList.add('sounding');
++  if (playing.rhythm) {
++    const count = Math.floor(Math.max(0, at) / playing.beatSeconds);
++    for (const [index, light] of Array.from($('rhythm-counts').children).entries()) light.classList.toggle('active', index === count % playing.counts);
++  }
+   playing.frame = requestAnimationFrame(follow);
+ }
+ 
+@@ -267,6 +288,7 @@ function stop() {
+   old.master.disconnect();
+   for (const node of old.nodes) node.stop();
+   for (const g of scoreBox.querySelectorAll('g.sounding')) g.classList.remove('sounding');
++  for (const light of $('rhythm-counts').children) light.classList.remove('active');
+   report();
+ }
+ 
+@@ -302,6 +324,128 @@ function preview() {
+ 
+ const lesson = { level: 1, notes: [], at: 0, right: 0, answered: false };
+ 
++const rhythm = { view: 'meet', values: [], questions: [], at: 0, right: 0, answered: false };
++
++function rhythmDuration(len) {
++  return len * (30 / 96);
++}
++
++function rhythmItem(len, rest, start = 0, id = -1) {
++  return { id, midi: rest ? null : 60, start: rhythmDuration(start), seconds: rhythmDuration(len) };
++}
++
++function rhythmSound(events) {
++  play('rhythm', events.map((event, index) => rhythmItem(event.len, event.rest, event.start, index)));
++}
++
++function drawMeet() {
++  const cards = $('rhythm-cards');
++  cards.replaceChildren();
++  for (const item of rhythm.values) {
++    const card = document.createElement('article');
++    card.className = 'rhythm-card';
++    const title = document.createElement('h2');
++    title.textContent = item.name;
++    const words = document.createElement('p');
++    words.textContent = item.beats;
++    const paper = document.createElement('div');
++    const parsed = new DOMParser().parseFromString(wasm.rhythm_svg(item.len, item.rest), 'image/svg+xml');
++    paper.append(document.importNode(parsed.documentElement, true));
++    const button = document.createElement('button');
++    button.type = 'button';
++    button.textContent = 'Hear it';
++    button.addEventListener('click', () => rhythmSound([{ len: item.len, rest: item.rest, start: 0 }]));
++    card.append(title, words, paper, button);
++    cards.append(card);
++  }
++}
++
++function rhythmView(view) {
++  stop();
++  rhythm.view = view;
++  for (const button of document.querySelectorAll('[data-rhythm-view]')) button.setAttribute('aria-pressed', String(button.dataset.rhythmView === view));
++  $('rhythm-meet').hidden = view !== 'meet';
++  $('rhythm-practice').hidden = view === 'meet';
++  if (view === 'meet') return drawMeet();
++  const level = view === 'notes' ? 1 : view === 'rests' ? 2 : 3;
++  rhythm.questions = level === 3
++    ? Array.from({ length: 8 }, (_, index) => JSON.parse(wasm.rhythm_bar(crypto.getRandomValues(new Uint32Array(1))[0] + index)))
++    : JSON.parse(wasm.rhythm_round(level, crypto.getRandomValues(new Uint32Array(1))[0]));
++  rhythm.at = 0;
++  rhythm.right = 0;
++  askRhythm();
++}
++
++function askRhythm() {
++  const current = rhythm.questions[rhythm.at];
++  rhythm.answered = false;
++  const bar = rhythm.view === 'bar';
++  const question = bar ? current.question : current;
++  const parsed = new DOMParser().parseFromString(bar ? current.svg : wasm.rhythm_svg(question.len, question.rest), 'image/svg+xml');
++  const svg = document.importNode(parsed.documentElement, true);
++  $('rhythm-question').replaceChildren(svg);
++  const countLabels = bar ? ['1', 'and', '2', 'and', '3', 'and', '4', 'and'] : ['1', '2', '3', '4'];
++  $('rhythm-counts').replaceChildren(...countLabels.map((label) => { const span = document.createElement('span'); span.textContent = label; return span; }));
++  if (bar) {
++    const groups = svg.querySelectorAll('g[data-note-addr]');
++    groups[question.marked]?.classList.add('rhythm-marked');
++    $('rhythm-prompt').textContent = 'Which count does the marked note or rest start on?';
++  } else $('rhythm-prompt').textContent = 'How many beats does it last?';
++  const answers = $('rhythm-answers');
++  answers.replaceChildren();
++  const labels = bar ? ['1', 'and after 1', '2', 'and after 2', '3', 'and after 3', '4', 'and after 4'] : ['½', '1', '2', '4'];
++  labels.forEach((label, index) => {
++    const button = document.createElement('button');
++    button.type = 'button';
++    button.dataset.answer = bar ? String(index) : ['½', '1', '2', '4'][index];
++    button.textContent = bar && index % 2 ? 'and' : bar ? String(index / 2 + 1) : label;
++    if (bar) button.setAttribute('aria-label', index % 2 ? `and after ${(index + 1) / 2}` : `beat ${index / 2 + 1}`);
++    else button.setAttribute('aria-label', label === '½' ? 'half a beat' : `${label} beats`);
++    button.addEventListener('click', () => answerRhythm(button.dataset.answer));
++    answers.append(button);
++  });
++  $('rhythm-verdict').textContent = '';
++  $('rhythm-tally').textContent = `${rhythm.at + 1} of ${rhythm.questions.length}`;
++  $('rhythm-hear').disabled = false;
++  $('rhythm-next').hidden = true;
++}
++
++function answerRhythm(answer) {
++  if (rhythm.answered) return;
++  const current = rhythm.questions[rhythm.at];
++  const question = rhythm.view === 'bar' ? current.question : current;
++  const correct = rhythm.view === 'bar' ? String(question.start) : question.answer;
++  const right = answer === correct;
++  rhythm.answered = true;
++  if (right) rhythm.right += 1;
++  for (const button of $('rhythm-answers').children) {
++    button.disabled = true;
++    if (button.dataset.answer === correct) button.classList.add('right');
++    else if (button.dataset.answer === answer) button.classList.add('wrong');
++  }
++  const explanation = rhythm.view === 'bar' ? `It starts on ${question.start_label}.` : `${question.name} lasts ${question.explanation}.`;
++  $('rhythm-verdict').textContent = right ? `Yes. ${explanation}` : `Not this time. ${explanation}`;
++  $('rhythm-tally').textContent = `${rhythm.right} first tries right`;
++  $('rhythm-next').textContent = rhythm.at === rhythm.questions.length - 1 ? 'Go again' : 'Next';
++  $('rhythm-next').hidden = false;
++  $('rhythm-next').focus();
++  if (!right && !current.repeated) rhythm.questions.push({ ...current, repeated: true });
++  $('rhythm-hear').click();
++}
++
++function nextRhythm() {
++  if (!rhythm.answered) return;
++  if (rhythm.at === rhythm.questions.length - 1) return rhythmView(rhythm.view);
++  rhythm.at += 1;
++  askRhythm();
++}
++
++function hearRhythm() {
++  const current = rhythm.questions[rhythm.at];
++  if (rhythm.view === 'bar') play('rhythm-bar', current.question.events.map((event, index) => rhythmItem(event.len, event.rest, event.start, index)));
++  else rhythmSound([{ len: current.len, rest: current.rest, start: 0 }]);
++}
++
+ function begin(level) {
+   stop();
+   lesson.level = level;
+@@ -349,6 +493,7 @@ function answer(letter) {
+   $('onward').textContent = last ? 'Go again' : 'Next note';
+   $('onward').hidden = false;
+   $('onward').focus();
++  if (!right && !note.repeated) lesson.notes.push({ ...note, repeated: true });
+   hear();
+ }
+ 
+@@ -371,12 +516,14 @@ function show(mode) {
+   stop();
+   say('');
+   $('learn').hidden = mode !== 'learn';
++  $('rhythm').hidden = mode !== 'rhythm';
+   $('melody').hidden = mode !== 'melody';
+   for (const button of document.querySelectorAll('[data-mode]')) {
+     button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+   }
+   keep(MODE_KEY, mode);
+   if (mode === 'melody' && state) draw();
++  if (mode === 'rhythm' && rhythm.view === 'meet') drawMeet();
+ }
+ 
+ function wireLesson() {
+@@ -391,6 +538,9 @@ function wireLesson() {
+   }
+   $('hear').addEventListener('click', hear);
+   $('onward').addEventListener('click', onward);
++  for (const button of document.querySelectorAll('[data-rhythm-view]')) button.addEventListener('click', () => rhythmView(button.dataset.rhythmView));
++  $('rhythm-next').addEventListener('click', nextRhythm);
++  $('rhythm-hear').addEventListener('click', hearRhythm);
+   document.addEventListener('keydown', (event) => {
+     if ($('learn').hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+     const letter = event.key.toUpperCase();
+@@ -399,6 +549,13 @@ function wireLesson() {
+       answer(letter);
+     }
+   });
++  document.addEventListener('keydown', (event) => {
++    if ($('rhythm').hidden || event.ctrlKey || event.metaKey || event.altKey) return;
++    if (event.key === 'Enter') { event.preventDefault(); nextRhythm(); return; }
++    const keys = rhythm.view === 'bar' ? ['1', '2', '3', '4', '5', '6', '7', '8'] : ['1', '2', '3', '4'];
++    const at = keys.indexOf(event.key);
++    if (at >= 0) { event.preventDefault(); answerRhythm(rhythm.view === 'bar' ? String(at) : ['½', '1', '2', '4'][at]); }
++  });
+ }
+ 
+ // ---- Controls ----
+@@ -476,11 +633,12 @@ async function start() {
+   wasm = await import(meta('music-editor-js'));
+   await wasm.default({ module_or_path: meta('music-editor-wasm') });
+   editor = new wasm.Editor(kept(MELODY_KEY) ?? undefined);
++  rhythm.values = JSON.parse(wasm.rhythm_values());
+   refresh();
+   wire();
+   wireLesson();
+   begin(1);
+-  show(kept(MODE_KEY) === 'melody' ? 'melody' : 'learn');
++  show(['learn', 'rhythm', 'melody'].includes(kept(MODE_KEY)) ? kept(MODE_KEY) : 'learn');
+   controls.disabled = false;
+   $('play').disabled = false;
+   $('tempo').disabled = false;
+diff --git a/web/music.css b/web/music.css
+index 2393d31..1316859 100644
+--- a/web/music.css
++++ b/web/music.css
+@@ -72,3 +72,26 @@ legend { color: var(--soft); padding: 0 0.3rem; }
+ .answers button.wrong { background: #b91c1c; border-color: #b91c1c; color: #ffffff; opacity: 1; }
+ #verdict { min-height: 2.9em; margin: 0.6rem 0; font-weight: 600; }
+ #tally { color: var(--soft); margin-left: auto; }
++
++.rhythm-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
++.rhythm-card { border: 1px solid var(--line); border-radius: 0.7rem; padding: 0.45rem; background: var(--card); }
++.rhythm-card h2 { font-size: 1rem; margin: 0; }
++.rhythm-card p { margin: 0.1rem 0; }
++.rhythm-card svg { display: block; width: 100%; height: auto; }
++.rhythm-card button { width: 100%; }
++.counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; margin: 0.5rem auto; max-width: 22rem; }
++.counts span { border-radius: 0.5rem; padding: 0.3rem; text-align: center; color: var(--soft); border: 1px solid transparent; }
++.counts span.active { background: #fde68a; border-color: #b45309; color: #111111; font-weight: 700; }
++.rhythm-answers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
++.rhythm-answers button { min-width: 0; }
++.rhythm-answers button small { display: block; font-weight: 400; }
++#rhythm-question svg { display: block; width: 100%; height: auto; }
++#rhythm-question g.rhythm-marked { filter: drop-shadow(0 0 2px #b45309); }
++#rhythm-verdict { min-height: 2.9em; margin: 0.6rem 0; font-weight: 600; }
++@media (max-width: 430px) {
++  .rhythm-cards { grid-template-columns: 1fr; }
++  .rhythm-tabs button { flex: 1 1 40%; }
++}
++@media (max-width: 560px) {
++  #question svg, #rhythm-question svg { min-height: 130px; }
++}
