@@ -26,14 +26,9 @@ fn wide(ui: &mut egui::Ui, text: &str) -> bool {
 
 /// The main thing to press on a page, filled with `colour`.
 fn primary(ui: &mut egui::Ui, colour: Color32, text: &str) -> bool {
-    let words = RichText::new(text).size(19.0).strong().color(Color32::WHITE);
+    let words = look::heavy(text, 19.0).color(Color32::WHITE);
     let button = Button::new(words).wrap().fill(colour).corner_radius(12);
     ui.add(button.min_size(egui::vec2(ui.available_width(), 52.0))).clicked()
-}
-
-fn soft(ui: &mut egui::Ui, text: &str) {
-    let colour = ui.visuals().text_color().gamma_multiply(0.75);
-    ui.label(RichText::new(text).color(colour));
 }
 
 fn waiting(ui: &mut egui::Ui, words: &str) {
@@ -89,7 +84,7 @@ impl LearnApp {
         let frame = Frame::new().fill(ui.visuals().window_fill).inner_margin(egui::Margin::symmetric(16, 10));
         egui::Panel::top("bar").frame(frame).show(ui, |ui| {
             ui.horizontal(|ui| {
-                if look::mark(ui, ui.visuals().hyperlink_color).clicked() {
+                if look::mark(ui).clicked() {
                     to = Some(Page::Home);
                 }
                 let subject = match self.page {
@@ -111,7 +106,7 @@ impl LearnApp {
                         to = Some(Page::Subject(subject));
                     }
                 } else {
-                    ui.label(RichText::new(title).size(16.0).strong());
+                    ui.label(look::heavy(title, 16.0));
                 }
             });
         });
@@ -142,10 +137,6 @@ impl LearnApp {
     }
 
     fn home(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(12.0);
-        ui.label(RichText::new("What do you want to learn?").size(34.0).strong());
-        soft(ui, "For any age. Start from the beginning, take as long as you like. No account needed.");
-        ui.add_space(18.0);
         let mut to = None;
         let mut again = false;
         let shelves = self.library.shelves();
@@ -167,12 +158,30 @@ impl LearnApp {
             })
             .collect();
         let looks: Vec<look::Look> = shelves.iter().enumerate().map(|(i, s)| look::subject(&s.id, i)).collect();
+        let lessons: usize = shelves.iter().map(|shelf| shelf.index.lesson.len()).sum();
+        let count = if shelves.is_empty() {
+            "Free, no account needed".to_owned()
+        } else {
+            format!("{} subjects · {lessons} lessons · free, no account", shelves.len())
+        };
+        ui.add_space(6.0);
+        look::banner(
+            ui,
+            look::APP,
+            "Zuujis Learn",
+            "What do you want to learn?",
+            "For any age. Start from the beginning and take as long as you like.",
+            &count,
+            &looks,
+        );
+        ui.add_space(26.0);
         let cards: Vec<look::Card<'_>> = shelves
             .iter()
             .zip(&feet)
             .zip(&looks)
             .map(|((shelf, (foot, filled)), shown)| look::Card {
                 colour: shown.colour,
+                glow: shown.glow,
                 sign: shown.sign,
                 over: "",
                 title: &shelf.index.title,
@@ -203,8 +212,10 @@ impl LearnApp {
         let colour = look::subject(&shown.id, subject);
         let count = shown.index.lesson.len();
         let lessons = if count == 1 { "lesson" } else { "lessons" };
-        look::banner(ui, colour, &shown.index.title, &shown.index.summary, &format!("{count} {lessons}"));
-        ui.add_space(18.0);
+        let foot = format!("{count} {lessons}");
+        ui.add_space(6.0);
+        look::banner(ui, colour, "Subject", &shown.index.title, &shown.index.summary, &foot, &[]);
+        ui.add_space(26.0);
         let bests: Vec<Option<Score>> = shown
             .index
             .lesson
@@ -227,6 +238,7 @@ impl LearnApp {
             .enumerate()
             .map(|(i, lesson)| look::Card {
                 colour: if bests[i].is_some() { look::GOOD } else { colour.colour },
+                glow: if bests[i].is_some() { look::GOOD_GLOW } else { colour.glow },
                 sign: &signs[i],
                 over: &lesson.stage,
                 title: &lesson.title,
@@ -288,19 +300,19 @@ impl LearnApp {
 
     fn lesson_main(&mut self, ui: &mut egui::Ui, subject: usize, lesson: usize, tab: Tab, to: &mut Option<Page>) {
         let shelf = self.subject(subject);
-        let colour = look::subject(&shelf.id, subject).colour;
+        let shown = look::subject(&shelf.id, subject);
+        let colour = shown.colour;
         let entry = &shelf.index.lesson[lesson];
         let over = format!("Lesson {} of {} · {}", lesson + 1, shelf.index.lesson.len(), entry.stage);
-        look::tag(ui, colour, &over);
-        ui.label(RichText::new(&entry.title).size(30.0).strong());
-        ui.add_space(4.0);
+        look::header(ui, shown, &over, &entry.title);
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             for (label, other) in [("Learn", Tab::Learn), ("Practise", Tab::Practise)] {
                 let chosen = tab == other;
                 let mut words = RichText::new(label).size(18.0);
                 if chosen {
-                    words = words.strong().color(Color32::WHITE);
+                    words = look::heavy(label, 18.0).color(Color32::WHITE);
                 }
                 let mut button =
                     Button::new(words).selected(chosen).min_size(egui::vec2(120.0, 40.0)).corner_radius(20);
@@ -335,7 +347,7 @@ impl LearnApp {
                     if let Some(over) = over {
                         look::tag(ui, stripe, over);
                     }
-                    ui.label(RichText::new(&step.title).size(22.0).strong());
+                    ui.label(look::heavy(&step.title, 22.0));
                     ui.label(&step.text);
                 };
                 let Some(figure) = &figure else {
@@ -379,7 +391,7 @@ impl LearnApp {
                 {
                     self.player.play(sound);
                 }
-                let given = answer::answers(ui, question, check.given.as_ref(), &mut check.draft, ("check", i));
+                let given = answer::answers(ui, question, check.given.as_ref(), &mut check.draft);
                 if let Some(given) = given
                     && question.ask.takes(&given)
                 {
@@ -441,7 +453,7 @@ impl LearnApp {
         let given = session.given();
         let (number, of) = session.place();
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("{number} of {of}")).strong());
+            ui.label(look::heavy(format!("{number} of {of}"), 18.0));
             ui.add_space(8.0);
             let done = number - usize::from(given.is_none());
             look::dots(ui, colour, done, of);
@@ -451,11 +463,11 @@ impl LearnApp {
         let sound = question.sound.clone();
         let mut onward = false;
         look::panel(ui, colour, |ui| {
-            ui.label(RichText::new(&question.prompt).size(23.0).strong());
+            ui.label(look::heavy(&question.prompt, 23.0));
             if let Some(shown) = &question.figure {
                 picture::show(ui, &mut self.pictures, shown, "The picture for this question", QUESTION_PICTURE);
             }
-            answer = answer::answers(ui, question, given, &mut self.draft, "practise");
+            answer = answer::answers(ui, question, given, &mut self.draft);
             if let Some(given) = given {
                 look::verdict(ui, question.ask.is_right(given), &answer::verdict(question, given));
             }
@@ -466,8 +478,7 @@ impl LearnApp {
                     self.player.play(sound);
                 }
                 if given.is_some() {
-                    let words =
-                        RichText::new(if number < of { "Next" } else { "Finish" }).strong().color(Color32::WHITE);
+                    let words = look::heavy(if number < of { "Next" } else { "Finish" }, 18.0).color(Color32::WHITE);
                     let next = Button::new(words).fill(colour).min_size(egui::vec2(120.0, 40.0)).corner_radius(10);
                     if ui.add(next).clicked() {
                         onward = true;
@@ -502,7 +513,7 @@ impl LearnApp {
         let mut again = false;
         look::panel(ui, look::GOOD, |ui| {
             look::tag(ui, look::GOOD, "Well done");
-            ui.label(RichText::new("Round done").size(30.0).strong());
+            ui.label(look::heavy("Round done", 30.0));
             ui.label(RichText::new(format!("You got {} of {} the first time.", score.right, score.of)).size(20.0));
             ui.add_space(6.0);
             look::dots(ui, look::GOOD, usize::from(score.right), usize::from(score.of));

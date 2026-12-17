@@ -1,8 +1,6 @@
 //! The ways to answer a question: buttons to choose from, a box to type in, or things to tap in order. Practice
 //! and the checks inside a lesson's steps both use them.
 
-use std::{fmt::Debug, hash::Hash};
-
 use eframe::egui::{self, Button, Key, RichText, TextEdit};
 use learn_core::generate::{Ask, Given, Question};
 
@@ -22,22 +20,15 @@ pub(crate) fn answers(
     question: &Question,
     given: Option<&Given>,
     draft: &mut Draft,
-    id: impl Hash + Debug,
 ) -> Option<Given> {
     match &question.ask {
-        Ask::Choose { choices, answer } => choose(ui, choices, *answer, given, id),
+        Ask::Choose { choices, answer } => choose(ui, choices, *answer, given),
         Ask::Type { .. } => typed(ui, given, draft),
         Ask::Order { items, .. } => order(ui, items, given, draft),
     }
 }
 
-fn choose(
-    ui: &mut egui::Ui,
-    choices: &[String],
-    answer: usize,
-    given: Option<&Given>,
-    id: impl Hash + Debug,
-) -> Option<Given> {
+fn choose(ui: &mut egui::Ui, choices: &[String], answer: usize, given: Option<&Given>) -> Option<Given> {
     let chosen = match given {
         Some(Given::Choice(i)) => Some(*i),
         _ => None,
@@ -48,27 +39,29 @@ fn choose(
     let columns: u8 = if short && ui.available_width() >= 440.0 { 4 } else { 2 };
     let gap = ui.spacing().item_spacing.x;
     let cell = (ui.available_width() - gap * f32::from(columns - 1)) / f32::from(columns);
-    let grid = egui::Grid::new(("choices", id)).num_columns(columns.into()).min_col_width(cell).max_col_width(cell);
-    grid.show(ui, |ui| {
-        for (i, choice) in choices.iter().enumerate() {
-            // Once answered, the right one and a wrong choice say so in words as well as in colour.
-            let (text, colour) = match chosen {
-                Some(_) if i == answer => (format!("{choice}  (right)"), Some(crate::look::GOOD)),
-                Some(picked) if picked == i => (format!("{choice}  (wrong)"), Some(crate::look::NEARLY)),
-                _ => (choice.clone(), None),
-            };
-            let mut button = Button::new(text).wrap().selected(chosen.is_some() && i == answer);
-            if let Some(colour) = colour {
-                button = button.fill(colour.gamma_multiply(0.3)).stroke(egui::Stroke::new(2.0, colour));
+    // Plain rows, not a Grid: a Grid remembers its column widths, so after the window narrows it would run off the edge.
+    let mut place = 0;
+    for row in choices.chunks(usize::from(columns)) {
+        ui.horizontal(|ui| {
+            for choice in row {
+                let i = place;
+                place += 1;
+                // Once answered, the right one and a wrong choice say so in words as well as in colour.
+                let (text, colour) = match chosen {
+                    Some(_) if i == answer => (format!("{choice}  (right)"), Some(crate::look::GOOD)),
+                    Some(picked) if picked == i => (format!("{choice}  (wrong)"), Some(crate::look::NEARLY)),
+                    _ => (choice.clone(), None),
+                };
+                let mut button = Button::new(text).wrap().selected(chosen.is_some() && i == answer);
+                if let Some(colour) = colour {
+                    button = button.fill(colour.gamma_multiply(0.3)).stroke(egui::Stroke::new(2.0, colour));
+                }
+                if ui.add_sized([cell, TALL], button).clicked() && chosen.is_none() {
+                    out = Some(Given::Choice(i));
+                }
             }
-            if ui.add_sized([cell, TALL], button).clicked() && chosen.is_none() {
-                out = Some(Given::Choice(i));
-            }
-            if (i + 1) % usize::from(columns) == 0 {
-                ui.end_row();
-            }
-        }
-    });
+        });
+    }
     out
 }
 

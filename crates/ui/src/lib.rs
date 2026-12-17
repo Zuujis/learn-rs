@@ -69,11 +69,29 @@ fn seed() -> u32 {
     now.subsec_nanos() ^ now.as_secs() as u32
 }
 
-/// Larger words and buttons than usual, in teal, in the light and the dark theme.
+/// Instrument Sans for words, in a bold cut for titles, with egui's own fonts behind it for anything it lacks.
+fn fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    let regular = egui::FontData::from_static(include_bytes!("../fonts/InstrumentSans-Regular.ttf"));
+    let bold = egui::FontData::from_static(include_bytes!("../fonts/InstrumentSans-Bold.ttf"));
+    fonts.font_data.insert("instrument".to_owned(), std::sync::Arc::new(regular));
+    fonts.font_data.insert("instrument-bold".to_owned(), std::sync::Arc::new(bold));
+    let behind = fonts.families.get(&Proportional).cloned().unwrap_or_default();
+    let mut words = vec!["instrument".to_owned()];
+    words.extend(behind.iter().cloned());
+    let mut titles = vec!["instrument-bold".to_owned()];
+    titles.extend(behind);
+    fonts.families.insert(Proportional, words);
+    fonts.families.insert(look::bold_family(), titles);
+    ctx.set_fonts(fonts);
+}
+
+/// Larger words and buttons than usual, in the light and the dark theme.
 fn style(ctx: &egui::Context) {
+    fonts(ctx);
     ctx.all_styles_mut(|style| {
         style.text_styles = [
-            (TextStyle::Heading, FontId::new(28.0, Proportional)),
+            (TextStyle::Heading, FontId::new(28.0, look::bold_family())),
             (TextStyle::Body, FontId::new(18.0, Proportional)),
             (TextStyle::Button, FontId::new(18.0, Proportional)),
             (TextStyle::Small, FontId::new(14.0, Proportional)),
@@ -88,19 +106,19 @@ fn style(ctx: &egui::Context) {
     for (theme, page, card, ink, line, accent) in [
         (
             Theme::Light,
-            rgb(0xf0, 0xfd, 0xfa),
+            rgb(0xf4, 0xf5, 0xfb),
             Color32::WHITE,
-            rgb(0x10, 0x22, 0x1f),
-            rgb(0xc9, 0xe4, 0xdf),
-            rgb(0x0f, 0x76, 0x6e),
+            rgb(0x15, 0x18, 0x2e),
+            rgb(0xdf, 0xe2, 0xef),
+            rgb(0x6d, 0x28, 0xd9),
         ),
         (
             Theme::Dark,
-            rgb(0x0d, 0x17, 0x16),
-            rgb(0x16, 0x24, 0x1f),
-            rgb(0xea, 0xf7, 0xf4),
-            rgb(0x2b, 0x42, 0x3d),
-            rgb(0x2d, 0xd4, 0xbf),
+            rgb(0x0c, 0x0f, 0x1d),
+            rgb(0x17, 0x1b, 0x30),
+            rgb(0xf1, 0xf2, 0xfb),
+            rgb(0x2a, 0x30, 0x52),
+            rgb(0xa7, 0x8b, 0xfa),
         ),
     ] {
         ctx.style_mut_of(theme, |style| {
