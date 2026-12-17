@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- The browser console reports two blocked inline styles. They belong to egui's layer for HTML embedded in the
-     app, which nothing here uses, so the policy stays strict. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://gitea.zuujis.com; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- style-src allows exactly two inline styles that eframe 0.38 puts on its layer for HTML embedded in the app
+     (embedded_views.rs: the container's style and "display: none;"). Nothing here uses that layer, but without them
+     the console reports two blocked styles. If eframe changes those strings, the warnings come back: hash the new
+     ones (sha256, base64) and replace these. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-hashes' 'sha256-aMIHsXDhZE43g0AJTpwSiJBhfRGaZ8D6AZ/PGHInLIY=' 'sha256-biLFinpqYMtWHmXfkA1BPeCY0/fNt46SAZ+BBk5YUog='; connect-src 'self' https://gitea.zuujis.com; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Zuujis Learn</title>
 <meta name="description" content="Short lessons with practice in music, math and science, for any age. No account needed.">
