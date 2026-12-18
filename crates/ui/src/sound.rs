@@ -11,6 +11,8 @@ mod system {
 
     const RATE: u32 = 44_100;
 
+    const PIANO: &[u8] = include_bytes!("../../../web/sounds/piano.ogg");
+
     /// The speakers are opened the first time something is played.
     #[derive(Default)]
     pub(crate) struct Player {
@@ -36,6 +38,12 @@ mod system {
             }
             let Some(speakers) = &self.speakers else { return };
             let (Some(one), Some(rate)) = (NonZero::new(1), NonZero::new(RATE)) else { return };
+            // The recording is unpacked at the first sound, not while the app opens.
+            if !synth::has_piano()
+                && let Err(e) = synth::load_piano(PIANO)
+            {
+                log::warn!("no recorded piano: {e}");
+            }
             let playing = rodio::Player::connect_new(speakers.mixer());
             playing.append(SamplesBuffer::new(one, rate, synth::render(sound, RATE)));
             self.playing = Some(playing);
@@ -54,6 +62,7 @@ mod system {
 
     use learn_core::{generate::Sound, synth};
     use wasm_bindgen::{JsCast, closure::Closure};
+    use wasm_bindgen_futures::JsFuture;
     use web_sys::{AudioBufferSourceNode, AudioContext, AudioContextState, AudioScheduledSourceNode};
 
     type Shared = Rc<RefCell<Option<AudioContext>>>;
@@ -69,6 +78,23 @@ mod system {
             // The promise only says when it woke; nothing waits for that.
             let _ = audio.resume();
         }
+    }
+
+    /// The recording is a file beside the page.
+    async fn fetch_piano() -> Result<(), String> {
+        let (file, version) = synth::piano_file();
+        let window = web_sys::window().ok_or("no window")?;
+        let fetched = async {
+            let request = window.fetch_with_str(&format!("./sounds/{file}?v={version}"));
+            let response: web_sys::Response = JsFuture::from(request).await?.dyn_into()?;
+            if !response.ok() {
+                return Ok(None);
+            }
+            let buffer = JsFuture::from(response.array_buffer()?).await?;
+            Ok::<_, wasm_bindgen::JsValue>(Some(js_sys::Uint8Array::new(&buffer).to_vec()))
+        };
+        let bytes = fetched.await.map_err(|e| format!("{e:?}"))?.ok_or("the file is not there")?;
+        synth::load_piano(&bytes)
     }
 
     pub(crate) struct Player {
@@ -92,6 +118,12 @@ mod system {
                 // The listeners live as long as the page.
                 listener.forget();
             }
+            // Until it arrives, and if it cannot be had, the synthesized piano plays.
+            wasm_bindgen_futures::spawn_local(async {
+                if let Err(e) = fetch_piano().await {
+                    log::warn!("no recorded piano: {e}");
+                }
+            });
             Self { audio, playing: None }
         }
 

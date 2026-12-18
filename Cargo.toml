@@ -20,6 +20,8 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 # Engraves the music notation.
 acorde-core = "=3.3.0"
 acorde-render-svg = "=3.3.0"
+# The instruments lessons are played on.
+zuujis-sound = { git = "https://gitea.zuujis.com/zuujis-open/zuujis-libs", rev = "99111d2aea6431d145c1d74f2b50dc7d062b8bd8", version = "0.2" }
 eframe = { version = "0.38.0", default-features = false }
 resvg = { version = "0.51.0", default-features = false }
 rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
@@ -34,6 +36,13 @@ egui_kittest = "0.38.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Decoding and synthesis are far too slow unoptimized, even in tests.
+[profile.dev.package.zuujis-sound]
+opt-level = 3
+
+[profile.dev.package.lewton]
+opt-level = 3
 
 [profile.release]
 lto = "thin"

@@ -1,0 +1,3 @@
+# Cargo fetches the shared libraries with the git command, which follows the same settings as git itself.
+[net]
+git-fetch-with-cli = true

@@ -48,6 +48,8 @@ rm "$WASM"
 
 cp "$HERE/index.html" "$HERE/style.css" "$HERE/start.js" "$HERE/manifest.webmanifest" "$HERE/_headers" "$OUT/"
 cp "$ROOT/web/icon.svg" "$ROOT/web/apple-touch-icon.png" "$ROOT/web/icon-192.png" "$ROOT/web/icon-512.png" "$OUT/"
+mkdir -p "$OUT/sounds"
+cp "$ROOT/web/sounds/piano.ogg" "$OUT/sounds/"
 cp "$ROOT/LICENSE" "$ROOT/CREDITS.md" "$OUT/"
 # Browsers may keep a script or style for days (some CDNs tell them to), and an old script cannot start a new app. So
 # every build gives the files the page loads an address of their own. The page itself must not be cached that long.
