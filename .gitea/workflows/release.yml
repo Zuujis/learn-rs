@@ -51,46 +51,28 @@ jobs:
           fi
           echo "NAME=zuujis-learn-$tag-$PLATFORM" >>"$GITHUB_ENV"
 
+      # The packaging and release scripts are shared by Zuujis apps; packaging/build-tools.sh pins their commit.
       - name: Build for Linux
         if: matrix.kind == 'linux'
         run: |
           set -euo pipefail
-          cargo build --locked --release -p learn
-          mkdir "$JOB_TMP/$NAME"
-          cp "$CARGO_TARGET_DIR/release/learn" LICENSE CREDITS.md packaging/linux/com.zuujis.learn.desktop "$JOB_TMP/$NAME/"
-          cp web/icon-512.png "$JOB_TMP/$NAME/com.zuujis.learn.png"
-          tar -C "$JOB_TMP" -czf "$JOB_TMP/$NAME.tar.gz" "$NAME"
+          packaging/build-tools.sh package.sh "$PLATFORM" "$JOB_TMP/out"
 
       - name: Build for the web
         if: matrix.kind == 'web'
         run: |
           set -euo pipefail
           LEARN_WEB_OUT="$JOB_TMP/$NAME" packaging/web/package.sh
-          tar -C "$JOB_TMP" -czf "$JOB_TMP/$NAME.tar.gz" "$NAME"
+          mkdir "$JOB_TMP/out"
+          tar -C "$JOB_TMP" -czf "$JOB_TMP/out/$NAME.tar.gz" "$NAME"
 
       - name: Add it to the draft release
         if: github.ref_type == 'tag'
         env:
-          TOKEN: ${{ gitea.token }}
+          GITEA_TOKEN: ${{ gitea.token }}
         run: |
           set -euo pipefail
-          api=${GITHUB_SERVER_URL%/}/api/v1/repos/$GITHUB_REPOSITORY
-          tag=$GITHUB_REF_NAME
-          call() { printf 'header = "Authorization: token %s"\n' "$TOKEN" | curl -sS --fail-with-body --retry 3 -K - "$@"; }
-          release_id() {
-            call "$api/releases?limit=50" |
-              python3 -I -c 'import json, sys; print(next((r["id"] for r in json.load(sys.stdin) if r["tag_name"] == sys.argv[1]), ""))' "$tag"
-          }
-          id=$(release_id)
-          if [ -z "$id" ]; then
-            # Another platform's job may make it first.
-            call -X POST -H 'Content-Type: application/json' "$api/releases" -o /dev/null \
-              -d "{\"tag_name\":\"$tag\",\"name\":\"$tag\",\"draft\":true}" || true
-            id=$(release_id)
-          fi
-          [ -n "$id" ] || { echo "could not make the release $tag" >&2; exit 1; }
-          call -X POST "$api/releases/$id/assets?name=$NAME.tar.gz" -F "attachment=@$JOB_TMP/$NAME.tar.gz" -o /dev/null
-          echo "uploaded $NAME.tar.gz"
+          packaging/build-tools.sh release.sh upload "$GITHUB_REF_NAME" "$JOB_TMP"/out/*
 
       - name: Clean up
         if: always()

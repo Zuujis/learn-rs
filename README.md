@@ -45,7 +45,15 @@ cargo run --release -p learn
 cargo test
 ```
 
-On a Mac, `packaging/macos/bundle.sh` makes `Zuujis Learn.app` in `dist/macos`. It signs with your own free Apple
+Downloads are packaged by the scripts Zuujis apps share
+([zuujis-build](https://gitea.zuujis.com/zuujis-open/zuujis-build)). On a Mac, this makes `Zuujis Learn.app` as a
+`.zip` and a `.dmg` in `dist` (use `macos-x86_64` on an Intel Mac):
+
+```bash
+packaging/build-tools.sh package.sh macos-arm64 dist
+```
+
+It signs with your own free Apple
 Development certificate if you have one (any Apple ID can make one in Xcode), or ad hoc if not. Set `CODESIGN_ID`
 to pick a certificate.
 
