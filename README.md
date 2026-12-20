@@ -46,8 +46,7 @@ cargo run --release -p learn
 cargo test
 ```
 
-Downloads are packaged by the scripts Zuujis apps share
-([zuujis-build](https://github.com/Zuujis/zuujis-build)). On a Mac, which is the only way to get the Mac app, this makes `Zuujis Learn.app` as a
+Downloads are packaged by the scripts in `packaging/tools`. On a Mac, which is the only way to get the Mac app, this makes `Zuujis Learn.app` as a
 `.zip` and a `.dmg` in `dist` (use `macos-x86_64` on an Intel Mac):
 
 ```bash

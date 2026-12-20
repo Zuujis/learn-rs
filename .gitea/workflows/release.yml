@@ -51,7 +51,7 @@ jobs:
           fi
           echo "NAME=zuujis-learn-$tag-$PLATFORM" >>"$GITHUB_ENV"
 
-      # The packaging and release scripts are shared by Zuujis apps; packaging/build-tools.sh pins their commit.
+      # The packaging and release scripts are in packaging/tools.
       - name: Build for Linux
         if: matrix.kind == 'linux'
         run: |

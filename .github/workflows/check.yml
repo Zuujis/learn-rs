@@ -40,5 +40,7 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo clippy --locked --target wasm32-unknown-unknown -p learn-web -p learn-web-boot -- -D warnings
       - run: cargo test --locked
+      - name: Packaging script tests
+        run: bash packaging/tools/tests/run.sh
       - run: cargo deny --locked check
       - run: cargo audit
