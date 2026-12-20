@@ -29,6 +29,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read access to the private zuujis-libs
+        env:
+          KEY: ${{ secrets.ZUUJIS_LIBS_KEY }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" >~/.ssh/zuujis_libs
+          chmod 600 ~/.ssh/zuujis_libs
+          ssh-keyscan -t ed25519 github.com >~/.ssh/known_hosts 2>/dev/null
+          git config --global url."git@github.com:Zuujis/zuujis-libs".insteadOf https://github.com/Zuujis/zuujis-libs
+          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/zuujis_libs -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts" >>"$GITHUB_ENV"
+          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >>"$GITHUB_ENV"
       - name: System libraries
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libudev-dev pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev
       - name: Rust toolchain from rust-toolchain.toml
