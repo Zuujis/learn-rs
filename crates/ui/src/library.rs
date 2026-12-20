@@ -1,5 +1,5 @@
-//! The lessons, as they are downloaded: the list of subjects, then each subject in one download straight from the
-//! `main` branch of its repository, so a lesson shows as soon as it is pushed. Everything is checked by
+//! The lessons, as they are downloaded: the list of subjects, then each subject in one download that its repository
+//! publishes from `main` when a lesson is pushed. Everything is checked by
 //! `learn_core` before it is shown, and on a computer a copy is kept so it opens again without a connection.
 
 use std::{
@@ -14,10 +14,10 @@ use learn_core::{
     pack,
 };
 
-/// Where the lessons are: the `zuujis-learn` organization on Gitea. Gitea's programming interface is used because it
-/// allows pages from other addresses to read the files, which the web version needs. The web page's security policy
-/// names this too.
-const PUBLISHED: &str = "https://gitea.zuujis.com/api/v1/repos/zuujis-learn";
+/// Where the lessons are: the `Zuujis` organization's GitHub Pages. Each lesson repository publishes its `main`
+/// branch there as one archive, and Pages allows pages from other addresses to read it, which the web version needs.
+/// The web page's security policy names this too.
+const PUBLISHED: &str = "https://zuujis.github.io";
 
 /// Where lessons come from.
 pub enum Source {
@@ -204,12 +204,12 @@ fn deliver(inbox: &Inbox, want: Want, got: Result<Got, String>) {
     }
 }
 
-/// The address of a download: the list of subjects is a file in `subjects`, and a subject is its repository's
-/// archive. Both are what the `main` branch has now.
+/// The address of a download: the list of subjects is a file published by the `subjects` repository, and a subject is
+/// its repository's archive. Both are what the `main` branch had when its publish workflow last ran.
 fn address(base: &str, want: &Want) -> String {
     match want {
-        Want::Subjects => format!("{base}/subjects/raw/subjects.toml?ref=main"),
-        Want::Subject(subject) => format!("{base}/{subject}/archive/main.tar.gz"),
+        Want::Subjects => format!("{base}/subjects/subjects.toml"),
+        Want::Subject(subject) => format!("{base}/{subject}/{subject}.tar.gz"),
     }
 }
 
@@ -315,8 +315,8 @@ mod fetch {
 
     async fn download(address: String, limit: usize) -> Result<Vec<u8>, JsValue> {
         let window = web_sys::window().ok_or("no window")?;
-        // Gitea lets browsers keep the list of subjects for hours; ask the server every time, so a new subject or
-        // lesson shows as soon as it is on main.
+        // Pages lets browsers keep files for minutes; ask the server every time, so a new subject or lesson shows
+        // as soon as it is published.
         let init = web_sys::RequestInit::new();
         init.set_cache(web_sys::RequestCache::NoCache);
         let request = window.fetch_with_str_and_init(&address, &init);

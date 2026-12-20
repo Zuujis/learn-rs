@@ -15,9 +15,10 @@ describes itself in `packaging/app.conf`, and `packaging/build-tools.sh` runs th
   timers or penalties, missed questions come back, nothing needs an account.
 - **Teach only what is correct.** Check every written fact against the source named in the lesson file, and set
   `checked` to the day you did. A picture that is not to scale says so.
-- Lessons are not in this repo (owner, 2026-12-14). Each subject is a public repo in the `zuujis-learn` org on Gitea
-  (`subject.toml`, `lessons/<id>.toml`), read straight from its `main` branch (no publishing step);
-  the repo `subjects` lists the subjects. The app downloads each subject as one archive (`archive/main.tar.gz`) when opened, checks every file
+- Lessons are not in this repo (owner, 2026-12-14). Each subject is a public repo in the `Zuujis` org on GitHub
+  (`subject.toml`, `lessons/<id>.toml`). Its `publish` workflow puts an archive of `main` on GitHub Pages
+  (`https://zuujis.github.io/<subject>/<subject>.tar.gz`; Pages sends the CORS header the web version needs, GitHub's own
+  archive download does not); the repo `subjects` publishes `subjects.toml` the same way. The app downloads each subject as one archive when opened, checks every file
   (`learn_core::archive`, `pack::build`) and leaves out a lesson it cannot read.
   `fixtures/` holds test copies only. Keep lessons as data; add code only for a new generator or figure, and raise
   `content::FORMAT` when older apps could not show a lesson.
