@@ -1,0 +1,93 @@
+# Builds the Linux, Mac and web downloads for a version tag (v1.2.3) and publishes them as a GitHub release,
+# with SHA256SUMS. "Run workflow" on a branch builds everything and publishes nothing.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-24.04, kind: linux }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, kind: linux }
+          - { name: web, os: ubuntu-24.04, kind: web }
+          - { name: macos-arm64, os: macos-26, kind: mac }
+          - { name: macos-x86_64, os: macos-26, kind: mac }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+      PLATFORM: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: System libraries
+        if: matrix.kind != 'mac'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libudev-dev pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev
+      - name: Rust toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain
+      - name: Version
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)
+          # Cargo needs a hyphen before a letter (0.0.1-a); the tag is written without it (v0.0.1a).
+          tag=v${version/-/}
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "tag $GITHUB_REF_NAME, but Cargo.toml says $version" >&2
+            exit 1
+          fi
+          echo "NAME=zuujis-learn-$tag-$PLATFORM" >>"$GITHUB_ENV"
+      - name: Build
+        run: |
+          set -euo pipefail
+          out=$RUNNER_TEMP/out
+          if [ "${{ matrix.kind }}" = web ]; then
+            LEARN_WEB_OUT="$RUNNER_TEMP/$NAME" packaging/web/package.sh
+            mkdir "$out"
+            tar -C "$RUNNER_TEMP" -czf "$out/$NAME.tar.gz" "$NAME"
+          else
+            packaging/build-tools.sh package.sh "$PLATFORM" "$out"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: download-${{ matrix.name }}
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          pattern: download-*
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd files
+          sha256sum -- * >SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes -- *
