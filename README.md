@@ -19,15 +19,16 @@ The lessons are not built into the program. Each subject is its own repository i
 | Windows | x86_64 and ARM64 |
 | Linux | x86_64 and ARM64 |
 
-There are no native Android or iOS apps. Downloads will be on the
-[releases page](https://github.com/Zuujis/learn-rs/releases).
+There are no native Android or iOS apps. Release downloads (Linux and the web version) will be on the
+[releases page](https://github.com/Zuujis/learn-rs/releases). There are no macOS downloads: apps that need
+signing are built on a Mac, so on a Mac you build it yourself (see Building).
 
 ### Opening a downloaded app
 
-We do not pay for developer certificates, so the downloads are not notarised or signed by a company.
+We do not pay for developer certificates, so downloads are not signed by a company.
 
-- **macOS:** the first time, open it, then go to System Settings > Privacy & Security and choose "Open Anyway".
-- **Windows:** SmartScreen may warn you; choose "More info", then "Run anyway".
+- **Windows:** if you build a package yourself, SmartScreen may warn you the first time; choose "More info", then "Run anyway".
+- **macOS:** an app you build yourself is signed on your own Mac (see Building), so there is nothing to allow.
 
 Each release lists a SHA-256 checksum for every file in `SHA256SUMS`. If you would rather not trust a download,
 build it yourself.
@@ -46,7 +47,7 @@ cargo test
 ```
 
 Downloads are packaged by the scripts Zuujis apps share
-([zuujis-build](https://github.com/Zuujis/zuujis-build)). On a Mac, this makes `Zuujis Learn.app` as a
+([zuujis-build](https://github.com/Zuujis/zuujis-build)). On a Mac, which is the only way to get the Mac app, this makes `Zuujis Learn.app` as a
 `.zip` and a `.dmg` in `dist` (use `macos-x86_64` on an Intel Mac):
 
 ```bash
