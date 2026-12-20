@@ -8,7 +8,7 @@ The web version is at [learn.zuujis.com](https://learn.zuujis.com). The same pro
 Linux.
 
 The lessons are not built into the program. Each subject is its own repository in
-[zuujis-learn](https://gitea.zuujis.com/zuujis-learn), and the program downloads each subject, with all its lessons, when it opens.
+[zuujis-learn](https://github.com/Zuujis), and the program downloads each subject, with all its lessons, when it opens.
 
 ## Where it runs
 
@@ -20,7 +20,7 @@ The lessons are not built into the program. Each subject is its own repository i
 | Linux | x86_64 and ARM64 |
 
 There are no native Android or iOS apps. Downloads will be on the
-[releases page](https://gitea.zuujis.com/zuujis-learn/learn-rs/releases).
+[releases page](https://github.com/Zuujis/learn-rs/releases).
 
 ### Opening a downloaded app
 
@@ -46,7 +46,7 @@ cargo test
 ```
 
 Downloads are packaged by the scripts Zuujis apps share
-([zuujis-build](https://gitea.zuujis.com/zuujis-open/zuujis-build)). On a Mac, this makes `Zuujis Learn.app` as a
+([zuujis-build](https://github.com/Zuujis/zuujis-build)). On a Mac, this makes `Zuujis Learn.app` as a
 `.zip` and a `.dmg` in `dist` (use `macos-x86_64` on an Intel Mac):
 
 ```bash

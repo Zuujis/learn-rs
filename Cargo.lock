@@ -5036,7 +5036,7 @@ dependencies = [
 [[package]]
 name = "zuujis-sound"
 version = "0.2.0"
-source = "git+https://gitea.zuujis.com/zuujis-open/zuujis-libs?rev=99111d2aea6431d145c1d74f2b50dc7d062b8bd8#99111d2aea6431d145c1d74f2b50dc7d062b8bd8"
+source = "git+https://github.com/Zuujis/zuujis-libs?rev=70eddbf33fa9c82809932fc25446050ac52ca465#70eddbf33fa9c82809932fc25446050ac52ca465"
 dependencies = [
  "lewton",
  "serde",

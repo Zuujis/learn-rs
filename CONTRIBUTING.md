@@ -6,7 +6,7 @@ Fixes to lessons are as welcome as code. A wrong fact is the most serious kind o
 
 Lessons are data. No code is needed unless a lesson needs a new kind of question or picture.
 
-- Each subject is a repository in [zuujis-learn](https://gitea.zuujis.com/zuujis-learn). Send lesson changes there.
+- Each subject is a repository in [zuujis-learn](https://github.com/Zuujis). Send lesson changes there.
 - A subject has a `subject.toml` (`title`, `summary`, `order`) and one file per lesson in `lessons/`; a lesson's file
   name is its address.
 - A lesson has its sources, the steps it teaches (`[[step]]`) and its `[practice]`.
@@ -39,7 +39,7 @@ There is no publishing step: the app reads each
 subject from its `main` branch, so a lesson pushed there shows the next time the app is opened. Check it first.
 
 A new subject also needs its name added to `subjects.toml` in
-[subjects](https://gitea.zuujis.com/zuujis-learn/subjects). A new kind of question or picture
+[subjects](https://github.com/Zuujis/subjects). A new kind of question or picture
 needs a new version of the app first: raise `FORMAT` in `crates/core/src/content.rs`. Older apps cannot read such a lesson
 and leave it out, so release the new app before pushing the lesson.
 

@@ -6,7 +6,7 @@
 #
 # ZUUJIS_BUILD_DIR uses a local copy of the scripts instead, to try a change to them.
 set -euo pipefail
-commit=db4f310f4bfcacecf8d756bbbf7535d159a00e13
+commit=dc235f90a68a27124cb4c7de9b0cd54773682f70
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 script=${1:?name a script, such as package.sh}
 shift
@@ -15,7 +15,7 @@ if [ -z "$dir" ]; then
   dir=${CARGO_TARGET_DIR:-$root/target}/zuujis-build/$commit
   if [ ! -f "$dir/scripts/$script" ]; then
     git init -q "$dir"
-    git -C "$dir" fetch -q --depth 1 https://gitea.zuujis.com/zuujis-open/zuujis-build.git "$commit"
+    git -C "$dir" fetch -q --depth 1 https://github.com/Zuujis/zuujis-build.git "$commit"
     git -C "$dir" checkout -q --detach FETCH_HEAD
   fi
 fi
